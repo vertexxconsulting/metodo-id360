@@ -1,0 +1,913 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Download,
+  Lightbulb,
+  Lock,
+  MessageCircle,
+  Printer,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Link } from "wouter";
+import { trpc } from "@/lib/trpc";
+import {
+  BANK,
+  calculateScores,
+} from "@/data/id360Data";
+import {
+  analyzeCategory,
+  analyzeFull360,
+} from "@/data/id360Analysis";
+import {
+  CategoryReportSection,
+  Integrated360Banner,
+} from "@/components/CategoryReportSection";
+
+const STORAGE_KEY = "id360-evaluation-draft";
+
+interface EvaluationState {
+  participant: string;
+  email: string;
+  whatsapp: string;
+  consent: boolean;
+  answers: {
+    pessoal: Record<string, number>;
+    profissional: Record<string, number>;
+  };
+  reflections: {
+    pessoal: string;
+    profissional: string;
+  };
+}
+
+const initialEvaluationState: EvaluationState = {
+  participant: "",
+  email: "",
+  whatsapp: "",
+  consent: false,
+  answers: {
+    pessoal: {},
+    profissional: {},
+  },
+  reflections: {
+    pessoal: "",
+    profissional: "",
+  },
+};
+
+export function Logo() {
+  return (
+    <div className="brand-mark" aria-label="Método ID360">
+      <span className="brand-bars">
+        <i />
+        <i />
+        <i />
+      </span>
+      <span>
+        <strong>MÉTODO ID360</strong>
+        <small>Identidade · Desenvolvimento · Visão 360°</small>
+      </span>
+    </div>
+  );
+}
+
+export default function Home() {
+  const [phase, setPhase] = useState<number>(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("autostart") === "1") return 1;
+    }
+    return 0;
+  }); // 0: Welcome, 1: Pessoal, 1.5: Pessoal Analysis, 2: Profissional, 3: Reports
+  const [data, setData] = useState<EvaluationState>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // ignore
+    }
+    return initialEvaluationState;
+  });
+  const [activeReportTab, setActiveReportTab] = useState<"both" | "pessoal" | "profissional">("both");
+  const [leadSaved, setLeadSaved] = useState(false);
+
+  const settingsQuery = trpc.settings.get.useQuery();
+  const saveLead = trpc.leads.create.useMutation({
+    onSuccess: () => {
+      setLeadSaved(true);
+      toast.success("Avaliação registrada no sistema com sucesso.");
+    },
+    onError: () => {
+      console.warn("Could not save to server");
+    },
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch {
+      // storage unavailable
+    }
+  }, [data]);
+
+  // Scores & dynamic answer-driven analysis
+  const personalScores = useMemo(() => {
+    return calculateScores("pessoal", data.answers.pessoal);
+  }, [data.answers.pessoal]);
+
+  const professionalScores = useMemo(() => {
+    return calculateScores("profissional", data.answers.profissional);
+  }, [data.answers.profissional]);
+
+  const personalAnalysis = useMemo(() => {
+    return analyzeCategory("pessoal", data.answers.pessoal);
+  }, [data.answers.pessoal]);
+
+  const full360Analysis = useMemo(() => {
+    return analyzeFull360(
+      data.answers.pessoal,
+      data.answers.profissional,
+      data.reflections
+    );
+  }, [data.answers.pessoal, data.answers.profissional, data.reflections]);
+
+  const personalFocus = personalAnalysis.focusAreas;
+  const professionalFocus = full360Analysis.profissional.focusAreas;
+
+  const personalAnswerCount = Object.keys(data.answers.pessoal).length;
+  const professionalAnswerCount = Object.keys(data.answers.profissional).length;
+
+  const handleStart = () => {
+    if (!data.consent) {
+      toast.error("Por favor, confirme a ciência dos limites antes de continuar.");
+      return;
+    }
+    setPhase(1);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleAnswer = (category: "pessoal" | "profissional", id: string, value: number) => {
+    setData((prev) => ({
+      ...prev,
+      answers: {
+        ...prev.answers,
+        [category]: {
+          ...prev.answers[category],
+          [id]: value,
+        },
+      },
+    }));
+  };
+
+  const handleReflection = (category: "pessoal" | "profissional", text: string) => {
+    setData((prev) => ({
+      ...prev,
+      reflections: {
+        ...prev.reflections,
+        [category]: text,
+      },
+    }));
+  };
+
+  const handleNextPhase = () => {
+    if (phase === 1) {
+      if (personalAnswerCount < 64) {
+        toast.error(`Responda todas as 64 afirmações pessoais (${personalAnswerCount}/64 respondidas).`);
+        return;
+      }
+      setPhase(1.5);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (phase === 1.5) {
+      setPhase(2);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (phase === 2) {
+      if (professionalAnswerCount < 64) {
+        toast.error(`Responda todas as 64 afirmações profissionais (${professionalAnswerCount}/64 respondidas).`);
+        return;
+      }
+      setPhase(3);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+
+      // Save lead snapshot with complete answer-driven analysis
+      const avgScore = Math.round(full360Analysis.globalIndex);
+
+      saveLead.mutate({
+        answers: {
+          participant: data.participant || "Participante",
+          name: data.participant || "Participante",
+          email: data.email,
+          whatsapp: data.whatsapp || "Não informado",
+          pessoalAnswers: data.answers.pessoal,
+          profissionalAnswers: data.answers.profissional,
+          reflections: data.reflections,
+        },
+        diagnosis: {
+          maturity: avgScore,
+          averageScore: avgScore,
+          level: full360Analysis.globalBandLabel,
+          temperature: "Quente",
+          priority: "Alta",
+          segment: "Método ID360",
+          focusSummary: `Pessoal: ${personalFocus.map((f) => `${f.name} (${f.index.toFixed(1)})`).join(", ")} | Profissional: ${professionalFocus.map((f) => `${f.name} (${f.index.toFixed(1)})`).join(", ")}`,
+          analiseIntegrada: full360Analysis.crossBalanceHeadline,
+          leituraComparativa: full360Analysis.crossBalanceNarrative,
+          sintesePessoal: personalAnalysis.narrative,
+          sinteseProfissional: full360Analysis.profissional.narrative,
+          pontosFortesPessoais: personalAnalysis.strengths.map((s) => `${s.name} (${s.index.toFixed(1)}/100)`),
+          pontosFortesProfissionais: full360Analysis.profissional.strengths.map((s) => `${s.name} (${s.index.toFixed(1)}/100)`),
+          plano30Dias: `${personalAnalysis.plan30} | ${full360Analysis.profissional.plan30}`,
+          personalScores,
+          professionalScores,
+        },
+      });
+    }
+  };
+
+  // Auto-fill for quick testing/demonstration
+  const handleAutoFill = (category: "pessoal" | "profissional") => {
+    const filled: Record<string, number> = {};
+    const dims = BANK[category];
+    dims.forEach((d, di) => {
+      d.items.forEach((_, ii) => {
+        filled[`${di}-${ii}`] = ((di * 3 + ii) % 4) + 2;
+      });
+    });
+    setData((prev) => ({
+      ...prev,
+      answers: {
+        ...prev.answers,
+        [category]: filled,
+      },
+    }));
+    toast.success(`64 respostas de demonstração preenchidas para etapa ${category}.`);
+  };
+
+  const handleReset = () => {
+    if (window.confirm("Deseja apagar todas as respostas e reiniciar a avaliação?")) {
+      setData(initialEvaluationState);
+      setPhase(0);
+      setLeadSaved(false);
+      localStorage.removeItem(STORAGE_KEY);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const handleExportJSON = () => {
+    const exportObject = {
+      versao: "1.0 experimental",
+      dataGeracao: new Date().toISOString(),
+      participante: data.participant || "Participante",
+      email: data.email || null,
+      whatsapp: data.whatsapp || null,
+      respostas: data.answers,
+      reflexoes: data.reflections,
+      indices: {
+        pessoal: personalScores,
+        profissional: professionalScores,
+      },
+      analisePersonalizada: {
+        indiceGlobal: full360Analysis.globalIndex,
+        equilibrio360: full360Analysis.crossBalanceHeadline,
+        leitura360: full360Analysis.crossBalanceNarrative,
+        pessoal: {
+          indiceGeral: personalAnalysis.overallIndex,
+          diagnostico: personalAnalysis.headline,
+          narrativa: personalAnalysis.narrative,
+          pontosDeApoio: personalAnalysis.strengths.map((s) => s.name),
+          alavancasPrioritarias: personalFocus.map((f) => f.name),
+          plano30_60_90: [personalAnalysis.plan30, personalAnalysis.plan60, personalAnalysis.plan90],
+        },
+        profissional: {
+          indiceGeral: full360Analysis.profissional.overallIndex,
+          diagnostico: full360Analysis.profissional.headline,
+          narrativa: full360Analysis.profissional.narrative,
+          pontosDeApoio: full360Analysis.profissional.strengths.map((s) => s.name),
+          alavancasPrioritarias: professionalFocus.map((f) => f.name),
+          plano30_60_90: [
+            full360Analysis.profissional.plan30,
+            full360Analysis.profissional.plan60,
+            full360Analysis.profissional.plan90,
+          ],
+        },
+      },
+      focosIdentificados: {
+        pessoal: personalFocus.map((f) => f.name),
+        profissional: professionalFocus.map((f) => f.name),
+      },
+    };
+
+    const blob = new Blob([JSON.stringify(exportObject, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ID360_${(data.participant || "respostas").replace(/\s+/g, "_")}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Arquivo JSON exportado com sucesso.");
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const destinationNumber = settingsQuery.data?.whatsappNumber?.replace(/\D/g, "");
+  const whatsAppMessage = `Olá! Concluí a avaliação do MÉTODO ID360 (${data.participant || "Participante"}). Minhas áreas de reflexão pessoal foram: ${personalFocus.map((f) => f.name).join(" e ")}. No profissional foram: ${professionalFocus.map((f) => f.name).join(" e ")}. Gostaria de agendar uma devolutiva / conversa sobre os resultados.`;
+  const whatsAppUrl = destinationNumber
+    ? `https://wa.me/${destinationNumber}?text=${encodeURIComponent(whatsAppMessage)}`
+    : `https://wa.me/?text=${encodeURIComponent(whatsAppMessage)}`;
+
+  // ==========================================
+  // PHASE 0: WELCOME & CONSENT
+  // ==========================================
+  if (phase === 0) {
+    return (
+      <main className="app-shell landing-shell">
+        <div className="demo-banner no-print">
+          DEMONSTRAÇÃO EXPERIMENTAL — Utilize somente dados fictícios. Não insira informações íntimas ou identificáveis.
+        </div>
+        <div className="ambient ambient-one" />
+        <div className="ambient ambient-two" />
+
+        <header className="topbar">
+          <Logo />
+          <div className="flex items-center gap-4">
+            <Link href="/interno" className="text-btn">
+              <Lock size={14} className="mr-1 inline" /> Painel Interno
+            </Link>
+          </div>
+        </header>
+
+        <section className="landing-grid">
+          <div className="landing-copy">
+            <div className="eyebrow">
+              <span className="eyebrow-dot" /> Identidade · Desenvolvimento · Visão 360°
+            </div>
+            <h1>
+              Descubra seus pontos de apoio e <em>alavancas de liderança.</em>
+            </h1>
+            <p className="lead-copy">
+              Uma jornada estruturada em duas etapas: 64 afirmações pessoais e 64 afirmações profissionais. Obtenha um mapa descritivo detalhado, temas prioritários de reflexão, plano prático de 30/60/90 dias e conexões entre padrões pessoais e liderança.
+            </p>
+
+            <div className="dimension-card mt-8 text-left">
+              <h2 className="text-xl font-bold mb-3 text-[#35191f]">Iniciar Avaliação ID360</h2>
+              <p className="text-xs text-[#5c5359] leading-relaxed mb-4">
+                Considere o seu momento nos últimos 90 dias. A participação é voluntária e você pode encerrar ou exportar a qualquer momento.
+              </p>
+
+              <div className="notice-box mb-5">
+                <strong className="text-[#35191f]">Aviso de uso e privacidade:</strong> Protótipo de pesquisa: resultados descritivos, sem normas populacionais, diagnóstico clínico, identificação de traumas ou inferências sobre a infância. Os dados permanecem nesta sessão do navegador.
+              </div>
+
+              <div className="space-y-4">
+                <label className="field-label">
+                  <span>Nome ou pseudônimo <b>*</b></span>
+                  <input
+                    type="text"
+                    value={data.participant}
+                    onChange={(e) => setData({ ...data, participant: e.target.value })}
+                    placeholder="Como deseja aparecer nos relatórios? Ex: Carlos Mendes"
+                    maxLength={80}
+                  />
+                </label>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <label className="field-label">
+                    <span>E-mail (opcional)</span>
+                    <input
+                      type="email"
+                      value={data.email}
+                      onChange={(e) => setData({ ...data, email: e.target.value })}
+                      placeholder="seu@email.com"
+                    />
+                  </label>
+                  <label className="field-label">
+                    <span>WhatsApp (opcional)</span>
+                    <input
+                      type="tel"
+                      value={data.whatsapp}
+                      onChange={(e) => setData({ ...data, whatsapp: e.target.value })}
+                      placeholder="(00) 00000-0000"
+                    />
+                  </label>
+                </div>
+
+                <label className="flex items-start gap-3 cursor-pointer text-xs text-[#4e474c] pt-2 select-none">
+                  <input
+                    type="checkbox"
+                    checked={data.consent}
+                    onChange={(e) => setData({ ...data, consent: e.target.checked })}
+                    className="mt-0.5 h-4 w-4 rounded border-[#d5cbcd] accent-[#712e3a]"
+                  />
+                  <span>
+                    Compreendi os limites metodológicos e autorizo o processamento das minhas respostas nesta sessão para geração dos relatórios descritivos.
+                  </span>
+                </label>
+              </div>
+
+              <div className="landing-actions mt-6">
+                <button
+                  className="primary-btn large w-full md:w-auto"
+                  onClick={handleStart}
+                  disabled={!data.consent}
+                >
+                  <span>Começar avaliação pessoal (Etapa 1 de 2)</span>
+                  <ArrowRight size={18} />
+                </button>
+              </div>
+            </div>
+
+            <div className="trust-row">
+              <span>
+                <CheckCircle2 size={16} /> 64 itens pessoais + 64 profissionais
+              </span>
+              <span>
+                <CheckCircle2 size={16} /> Escala balanceada com itens invertidos
+              </span>
+              <span>
+                <CheckCircle2 size={16} /> Relatórios individuais em PDF
+              </span>
+            </div>
+          </div>
+
+          <div className="landing-visual">
+            <div className="visual-grid" />
+            <div className="orbit orbit-one" />
+            <div className="orbit orbit-two" />
+            <div className="insight-card insight-main">
+              <div className="card-topline">
+                <span className="tiny-label">MÉTODO ID360</span>
+                <span className="live-dot" />
+              </div>
+              <div className="score-preview">
+                <strong>360°</strong>
+                <span>visão pessoal<br />& profissional</span>
+              </div>
+              <div className="mini-bars">
+                <i />
+                <i />
+                <i />
+                <i />
+              </div>
+              <p>Autoconhecimento aplicado à tomada de decisão e liderança sustentável.</p>
+            </div>
+            <div className="insight-card insight-float">
+              <Sparkles size={18} />
+              <span>
+                Dois relatórios completos<br />
+                <b>Plano 30 / 60 / 90 dias</b>
+              </span>
+            </div>
+            <div className="visual-caption">
+              <span>01</span>
+              <span>Identidade</span>
+              <span>02</span>
+              <span>Relações</span>
+              <span>03</span>
+              <span>Liderança</span>
+            </div>
+          </div>
+        </section>
+
+        <footer className="landing-footer">
+          <span>MÉTODO ID360 · Protótipo Experimental de Autoconhecimento e Liderança</span>
+          <span>Dados processados localmente no navegador</span>
+        </footer>
+      </main>
+    );
+  }
+
+  // ==========================================
+  // PHASE 1: PESSOAL & PHASE 2: PROFISSIONAL
+  // ==========================================
+  if (phase === 1 || phase === 2) {
+    const category = phase === 1 ? "pessoal" : "profissional";
+    const title = phase === 1 ? "ID360 Pessoal" : "ID360 Profissional";
+    const answerCount = phase === 1 ? personalAnswerCount : professionalAnswerCount;
+    const progressPercent = Math.round((answerCount / 64) * 100);
+    const dimensions = BANK[category];
+
+    return (
+      <main className="app-shell flow-shell">
+        <div className="demo-banner no-print">
+          DEMONSTRAÇÃO EXPERIMENTAL — Utilize somente dados fictícios. Não insira informações íntimas ou identificáveis.
+        </div>
+        <div className="ambient ambient-one" />
+        <div className="ambient ambient-two" />
+
+        <header className="topbar flow-topbar">
+          <Logo />
+          <div className="flow-meta">
+            <span className="text-xs text-rose-100">
+              Participante: <b className="text-white">{data.participant || "Participante"}</b>
+            </span>
+            <button
+              aria-label="Reiniciar"
+              className="close-btn"
+              onClick={handleReset}
+              title="Reiniciar avaliação"
+            >
+              <RotateCcw size={16} />
+            </button>
+          </div>
+        </header>
+
+        <section className="flow-wrap max-w-4xl">
+          {/* Header Progress */}
+          <div className="progress-head">
+            <div>
+              <span className="section-kicker">Etapa {phase} de 2</span>
+              <strong>{title}</strong>
+              <small className="block mt-1">
+                {answerCount}/64 afirmações respondidas
+              </small>
+            </div>
+            <span className="progress-percent">{progressPercent}%</span>
+          </div>
+
+          <div className="progress-track mb-6">
+            <span style={{ width: `${progressPercent}%` }} />
+          </div>
+
+          {/* Quick scale helper box */}
+          <div className="notice-box cyan mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <strong className="block text-[#35191f] mb-1 font-bold">Escala de Resposta:</strong>
+              <span className="text-xs text-[#5c5359]">
+                <b>1</b> = Discordo totalmente · <b>2</b> = Discordo · <b>3</b> = Neutro / Às vezes · <b>4</b> = Concordo · <b>5</b> = Concordo totalmente
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="subtle-btn text-xs border border-[#8b3e4b]/30 rounded-md px-3 py-1.5 hover:bg-[#f6e7e9] text-[#712e3a] font-semibold"
+                onClick={() => handleAutoFill(category)}
+                title="Preencher com valores fictícios para testar a geração do relatório"
+              >
+                <Sparkles size={13} className="mr-1 inline text-[#8b3e4b]" /> Simular Respostas
+              </button>
+            </div>
+          </div>
+
+          {/* Dimensions and Items */}
+          <div className="space-y-6">
+            {dimensions.map((dim, di) => {
+              const answeredInDim = dim.items.filter(
+                (_, ii) => data.answers[category][`${di}-${ii}`] !== undefined
+              ).length;
+              const isDimComplete = answeredInDim === dim.items.length;
+
+              return (
+                <div key={dim.name} className="dimension-card">
+                  <div className="dimension-header">
+                    <div className="dimension-title">
+                      <span className="text-[#8b3e4b] font-mono text-sm font-bold">0{di + 1}</span>
+                      <span>{dim.name}</span>
+                    </div>
+                    <span className={`dimension-badge ${isDimComplete ? "complete" : ""}`}>
+                      {isDimComplete ? <Check size={12} className="inline mr-1" /> : null}
+                      {answeredInDim}/8 respondidas
+                    </span>
+                  </div>
+
+                  <div className="space-y-4">
+                    {dim.items.map((item, ii) => {
+                      const id = `${di}-${ii}`;
+                      const currentVal = data.answers[category][id];
+                      const questionNumber = di * 8 + ii + 1;
+
+                      return (
+                        <div key={id} className="item-row">
+                          <div className="item-text">
+                            <span className="text-[#8b3e4b] font-mono text-xs mr-2 font-bold">{questionNumber}.</span>
+                            {item.text}
+                          </div>
+
+                          <div className="scale-group">
+                            {[1, 2, 3, 4, 5].map((val) => {
+                              const isSelected = currentVal === val;
+                              return (
+                                <button
+                                  key={val}
+                                  type="button"
+                                  className={`scale-btn ${isSelected ? "active" : ""}`}
+                                  onClick={() => handleAnswer(category, id, val)}
+                                  aria-pressed={isSelected}
+                                >
+                                  <span>{val}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div className="scale-legend-row">
+                            <span>Discordo totalmente</span>
+                            <span>Neutro</span>
+                            <span>Concordo totalmente</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Reflection TextArea */}
+          <div className="dimension-card mt-8">
+            <h3 className="text-base font-bold text-[#35191f] mb-2 flex items-center gap-2">
+              <Lightbulb size={18} className="text-[#b45309]" />
+              Reflexão opcional (sem dados identificáveis)
+            </h3>
+            <p className="text-xs text-[#5c5359] mb-3">
+              Qual situação recente você gostaria de trabalhar no seu desenvolvimento {category === "pessoal" ? "pessoal" : "profissional e liderança"}?
+            </p>
+            <textarea
+              className="w-full bg-white border border-[#d5cbcd] rounded-xl p-3 text-sm text-[#29262a] focus:outline-none focus:border-[#8b3e4b]"
+              rows={3}
+              value={data.reflections[category]}
+              onChange={(e) => handleReflection(category, e.target.value)}
+              placeholder="Descreva brevemente um contexto recente onde sentiu maior desafio..."
+            />
+          </div>
+
+          {/* Actions */}
+          <div className="question-footer">
+            <button
+              type="button"
+              className="back-btn"
+              onClick={() => {
+                if (phase === 2) setPhase(1.5);
+                else setPhase(0);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            >
+              <ArrowLeft size={16} /> Voltar
+            </button>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={handleExportJSON}
+              >
+                <Download size={15} /> Exportar JSON
+              </button>
+
+              <button
+                type="button"
+                className="primary-btn"
+                disabled={answerCount < 64}
+                onClick={handleNextPhase}
+              >
+                {phase === 1 ? (
+                  <>
+                    <span>Concluir Etapa 1 e Ver Análise Pessoal ({answerCount}/64)</span>
+                    <ArrowRight size={17} />
+                  </>
+                ) : (
+                  <>
+                    <span>Gerar Análise 360° e Relatórios ({answerCount}/64)</span>
+                    <Sparkles size={17} />
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  // ==========================================
+  // PHASE 1.5: PESSOAL STAGE ANALYSIS SUMMARY
+  // ==========================================
+  if (phase === 1.5) {
+    const currentDate = new Date().toLocaleDateString("pt-BR");
+
+    return (
+      <main className="app-shell result-shell">
+        <div className="demo-banner no-print">
+          DEMONSTRAÇÃO EXPERIMENTAL — Utilize somente dados fictícios. Não insira informações íntimas ou identificáveis.
+        </div>
+        <div className="ambient ambient-one" />
+        <div className="ambient ambient-two" />
+
+        <header className="topbar flow-topbar">
+          <Logo />
+          <div className="flow-meta">
+            <span className="text-xs text-rose-100">
+              Participante: <b className="text-white">{data.participant || "Participante"}</b>
+            </span>
+            <button
+              aria-label="Reiniciar"
+              className="close-btn"
+              onClick={handleReset}
+              title="Reiniciar avaliação"
+            >
+              <RotateCcw size={16} />
+            </button>
+          </div>
+        </header>
+
+        <section className="result-wrap max-w-4xl">
+          <div className="result-intro">
+            <div className="eyebrow">
+              <span className="eyebrow-dot success" /> Etapa 1 de 2 Concluída
+            </div>
+            <h1>
+              Análise da Etapa <em>Pessoal.</em>
+            </h1>
+            <p className="mt-2 text-[#5c5359]">
+              Abaixo está a leitura gerada diretamente a partir das suas 64 respostas pessoais. Revise seus pontos de apoio e alavancas antes de seguir para a Etapa Profissional & Liderança.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 mt-6">
+              <button
+                type="button"
+                className="primary-btn large"
+                onClick={handleNextPhase}
+              >
+                <span>Avançar para Etapa Profissional (Etapa 2 de 2)</span>
+                <ArrowRight size={18} />
+              </button>
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={() => {
+                  setPhase(1);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              >
+                <ArrowLeft size={15} /> Revisar respostas pessoais
+              </button>
+            </div>
+          </div>
+
+          <CategoryReportSection
+            analysis={personalAnalysis}
+            participant={data.participant || "Participante"}
+            currentDate={currentDate}
+            reflection={data.reflections.pessoal}
+          />
+
+          <div className="question-footer">
+            <button
+              type="button"
+              className="back-btn"
+              onClick={() => {
+                setPhase(1);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            >
+              <ArrowLeft size={16} /> Revisar Etapa Pessoal
+            </button>
+            <button
+              type="button"
+              className="primary-btn large"
+              onClick={handleNextPhase}
+            >
+              <span>Continuar para Etapa Profissional (Etapa 2 de 2)</span>
+              <ArrowRight size={18} />
+            </button>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  // ==========================================
+  // PHASE 3: REPORTS
+  // ==========================================
+  const currentDate = new Date().toLocaleDateString("pt-BR");
+
+  return (
+    <main className="app-shell result-shell">
+      <div className="demo-banner no-print">
+        DEMONSTRAÇÃO EXPERIMENTAL — Utilize somente dados fictícios. Não insira informações íntimas ou identificáveis.
+      </div>
+      <div className="ambient ambient-one" />
+      <div className="ambient ambient-two" />
+
+      {/* Header Actions */}
+      <header className="topbar result-topbar no-print">
+        <Logo />
+        <div className="flex items-center gap-3">
+          <Link href="/interno" className="text-btn">
+            <Lock size={14} className="mr-1 inline" /> Painel Interno
+          </Link>
+          <button className="text-btn" onClick={handleReset}>
+            <RotateCcw size={15} /> Reiniciar
+          </button>
+        </div>
+      </header>
+
+      <section className="result-wrap max-w-4xl">
+        {/* Intro Banner */}
+        <div className="result-intro no-print">
+          <div className="eyebrow">
+            <span className="eyebrow-dot success" /> Avaliação Concluída
+          </div>
+          <h1>
+            Seu Mapa de Desenvolvimento <em>360°.</em>
+          </h1>
+          <p className="mt-2 text-[#5c5359]">
+            Parabéns, {data.participant || "Participante"}. Os dois relatórios personalizados (Pessoal e Profissional) foram calculados com base nas suas 128 afirmações.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3 mt-6">
+            <button className="primary-btn" onClick={handlePrint}>
+              <Printer size={17} /> Imprimir / Salvar em PDF
+            </button>
+            <button className="secondary-btn" onClick={handleExportJSON}>
+              <Download size={17} /> Exportar Respostas JSON
+            </button>
+            {destinationNumber ? (
+              <a
+                href={whatsAppUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="secondary-btn text-[#712e3a] border-[#8b3e4b]"
+              >
+                <MessageCircle size={17} /> Enviar no WhatsApp
+              </a>
+            ) : null}
+          </div>
+
+          {/* View Tab Selector */}
+          <div className="flex items-center gap-2 mt-6 pt-4 border-t border-[#e8e0e1]">
+            <span className="text-xs text-[#6b6369] font-medium mr-2">Exibir:</span>
+            <button
+              type="button"
+              className={`tab-pill ${activeReportTab === "both" ? "active" : ""}`}
+              onClick={() => setActiveReportTab("both")}
+            >
+              Ambos os Relatórios
+            </button>
+            <button
+              type="button"
+              className={`tab-pill ${activeReportTab === "pessoal" ? "active" : ""}`}
+              onClick={() => setActiveReportTab("pessoal")}
+            >
+              Apenas Pessoal
+            </button>
+            <button
+              type="button"
+              className={`tab-pill ${activeReportTab === "profissional" ? "active" : ""}`}
+              onClick={() => setActiveReportTab("profissional")}
+            >
+              Apenas Profissional
+            </button>
+          </div>
+        </div>
+
+        {/* ======================================================== */}
+        {/* INTEGRATED 360 SYNTHESIS */}
+        {/* ======================================================== */}
+        <Integrated360Banner analysis={full360Analysis} />
+
+        {/* ======================================================== */}
+        {/* REPORT 1: PESSOAL */}
+        {/* ======================================================== */}
+        {(activeReportTab === "both" || activeReportTab === "pessoal") && (
+          <CategoryReportSection
+            analysis={full360Analysis.pessoal}
+            participant={data.participant || "Participante"}
+            currentDate={currentDate}
+            reflection={data.reflections.pessoal}
+          />
+        )}
+
+        {/* ======================================================== */}
+        {/* REPORT 2: PROFISSIONAL */}
+        {/* ======================================================== */}
+        {(activeReportTab === "both" || activeReportTab === "profissional") && (
+          <CategoryReportSection
+            analysis={full360Analysis.profissional}
+            participant={data.participant || "Participante"}
+            currentDate={currentDate}
+            reflection={data.reflections.profissional}
+            crossConnections={full360Analysis.crossConnections}
+            pageBreak
+          />
+        )}
+
+        {/* Footer print note */}
+        <footer className="landing-footer result-footer no-print">
+          <span>MÉTODO ID360 · Identidade · Desenvolvimento · Visão 360°</span>
+          <button className="subtle-btn" onClick={handleReset}>
+            Iniciar nova avaliação <RotateCcw size={13} className="ml-1 inline" />
+          </button>
+        </footer>
+      </section>
+    </main>
+  );
+}
