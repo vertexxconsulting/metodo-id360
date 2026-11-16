@@ -1,7 +1,7 @@
 {
   "framework": "vite",
-  "buildCommand": "pnpm build",
-  "installCommand": "pnpm install --frozen-lockfile=false",
+  "buildCommand": "npm run build",
+  "installCommand": "npm install --legacy-peer-deps",
   "outputDirectory": "dist/public",
   "functions": {
     "api/index.ts": {
