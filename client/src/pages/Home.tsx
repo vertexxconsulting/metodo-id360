@@ -143,8 +143,12 @@ export default function Home() {
   const professionalAnswerCount = Object.keys(data.answers.profissional).length;
 
   const handleStart = () => {
+    if (!data.participant.trim()) {
+      toast.error("Por favor, informe seu nome antes de iniciar a avaliação.");
+      return;
+    }
     if (!data.consent) {
-      toast.error("Por favor, confirme a ciência dos limites antes de continuar.");
+      toast.error("Por favor, confirme a concordância para iniciar a avaliação.");
       return;
     }
     setPhase(1);
@@ -228,25 +232,6 @@ export default function Home() {
     }
   };
 
-  // Auto-fill for quick testing/demonstration
-  const handleAutoFill = (category: "pessoal" | "profissional") => {
-    const filled: Record<string, number> = {};
-    const dims = BANK[category];
-    dims.forEach((d, di) => {
-      d.items.forEach((_, ii) => {
-        filled[`${di}-${ii}`] = ((di * 3 + ii) % 4) + 2;
-      });
-    });
-    setData((prev) => ({
-      ...prev,
-      answers: {
-        ...prev.answers,
-        [category]: filled,
-      },
-    }));
-    toast.success(`64 respostas de demonstração preenchidas para etapa ${category}.`);
-  };
-
   const handleReset = () => {
     if (window.confirm("Deseja apagar todas as respostas e reiniciar a avaliação?")) {
       setData(initialEvaluationState);
@@ -259,7 +244,7 @@ export default function Home() {
 
   const handleExportJSON = () => {
     const exportObject = {
-      versao: "1.0 experimental",
+      versao: "1.0",
       dataGeracao: new Date().toISOString(),
       participante: data.participant || "Participante",
       email: data.email || null,
@@ -329,9 +314,6 @@ export default function Home() {
   if (phase === 0) {
     return (
       <main className="app-shell landing-shell">
-        <div className="demo-banner no-print">
-          DEMONSTRAÇÃO EXPERIMENTAL — Utilize somente dados fictícios. Não insira informações íntimas ou identificáveis.
-        </div>
         <div className="ambient ambient-one" />
         <div className="ambient ambient-two" />
 
@@ -359,21 +341,21 @@ export default function Home() {
             <div className="dimension-card mt-8 text-left">
               <h2 className="text-xl font-bold mb-3 text-[#35191f]">Iniciar Avaliação ID360</h2>
               <p className="text-xs text-[#5c5359] leading-relaxed mb-4">
-                Considere o seu momento nos últimos 90 dias. A participação é voluntária e você pode encerrar ou exportar a qualquer momento.
+                Considere o seu momento real nos últimos 90 dias ao responder cada afirmação.
               </p>
 
               <div className="notice-box mb-5">
-                <strong className="text-[#35191f]">Aviso de uso e privacidade:</strong> Protótipo de pesquisa: resultados descritivos, sem normas populacionais, diagnóstico clínico, identificação de traumas ou inferências sobre a infância. Os dados permanecem nesta sessão do navegador.
+                <strong className="text-[#35191f]">Orientações para resposta:</strong> Responda com sinceridade de acordo com sua vivência real. Todos os índices, pontos de apoio, alavancas e planos de 30/60/90 dias são calculados fielmente a partir das suas respostas em cada pergunta.
               </div>
 
               <div className="space-y-4">
                 <label className="field-label">
-                  <span>Nome ou pseudônimo <b>*</b></span>
+                  <span>Nome completo <b>*</b></span>
                   <input
                     type="text"
                     value={data.participant}
                     onChange={(e) => setData({ ...data, participant: e.target.value })}
-                    placeholder="Como deseja aparecer nos relatórios? Ex: Carlos Mendes"
+                    placeholder="Informe seu nome para emissão dos relatórios"
                     maxLength={80}
                   />
                 </label>
@@ -407,7 +389,7 @@ export default function Home() {
                     className="mt-0.5 h-4 w-4 rounded border-[#d5cbcd] accent-[#712e3a]"
                   />
                   <span>
-                    Compreendi os limites metodológicos e autorizo o processamento das minhas respostas nesta sessão para geração dos relatórios descritivos.
+                    Confirmo que responderei com base na minha vivência real e autorizo o processamento das minhas respostas para geração dos relatórios Pessoal e Profissional.
                   </span>
                 </label>
               </div>
@@ -416,7 +398,7 @@ export default function Home() {
                 <button
                   className="primary-btn large w-full md:w-auto"
                   onClick={handleStart}
-                  disabled={!data.consent}
+                  disabled={!data.consent || !data.participant.trim()}
                 >
                   <span>Começar avaliação pessoal (Etapa 1 de 2)</span>
                   <ArrowRight size={18} />
@@ -477,8 +459,8 @@ export default function Home() {
         </section>
 
         <footer className="landing-footer">
-          <span>MÉTODO ID360 · Protótipo Experimental de Autoconhecimento e Liderança</span>
-          <span>Dados processados localmente no navegador</span>
+          <span>MÉTODO ID360 · Diagnóstico de Autoconhecimento e Liderança 360°</span>
+          <span>Relatórios calculados integralmente conforme as respostas</span>
         </footer>
       </main>
     );
@@ -496,9 +478,6 @@ export default function Home() {
 
     return (
       <main className="app-shell flow-shell">
-        <div className="demo-banner no-print">
-          DEMONSTRAÇÃO EXPERIMENTAL — Utilize somente dados fictícios. Não insira informações íntimas ou identificáveis.
-        </div>
         <div className="ambient ambient-one" />
         <div className="ambient ambient-two" />
 
@@ -537,23 +516,11 @@ export default function Home() {
           </div>
 
           {/* Quick scale helper box */}
-          <div className="notice-box cyan mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <strong className="block text-[#35191f] mb-1 font-bold">Escala de Resposta:</strong>
-              <span className="text-xs text-[#5c5359]">
-                <b>1</b> = Discordo totalmente · <b>2</b> = Discordo · <b>3</b> = Neutro / Às vezes · <b>4</b> = Concordo · <b>5</b> = Concordo totalmente
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className="subtle-btn text-xs border border-[#8b3e4b]/30 rounded-md px-3 py-1.5 hover:bg-[#f6e7e9] text-[#712e3a] font-semibold"
-                onClick={() => handleAutoFill(category)}
-                title="Preencher com valores fictícios para testar a geração do relatório"
-              >
-                <Sparkles size={13} className="mr-1 inline text-[#8b3e4b]" /> Simular Respostas
-              </button>
-            </div>
+          <div className="notice-box cyan mb-8">
+            <strong className="block text-[#35191f] mb-1 font-bold">Escala de Resposta:</strong>
+            <span className="text-xs text-[#5c5359]">
+              <b>1</b> = Discordo totalmente · <b>2</b> = Discordo · <b>3</b> = Neutro / Às vezes · <b>4</b> = Concordo · <b>5</b> = Concordo totalmente
+            </span>
           </div>
 
           {/* Dimensions and Items */}
@@ -625,7 +592,7 @@ export default function Home() {
           <div className="dimension-card mt-8">
             <h3 className="text-base font-bold text-[#35191f] mb-2 flex items-center gap-2">
               <Lightbulb size={18} className="text-[#b45309]" />
-              Reflexão opcional (sem dados identificáveis)
+              Contexto e Reflexão (opcional)
             </h3>
             <p className="text-xs text-[#5c5359] mb-3">
               Qual situação recente você gostaria de trabalhar no seu desenvolvimento {category === "pessoal" ? "pessoal" : "profissional e liderança"}?
@@ -695,9 +662,6 @@ export default function Home() {
 
     return (
       <main className="app-shell result-shell">
-        <div className="demo-banner no-print">
-          DEMONSTRAÇÃO EXPERIMENTAL — Utilize somente dados fictícios. Não insira informações íntimas ou identificáveis.
-        </div>
         <div className="ambient ambient-one" />
         <div className="ambient ambient-two" />
 
@@ -791,9 +755,6 @@ export default function Home() {
 
   return (
     <main className="app-shell result-shell">
-      <div className="demo-banner no-print">
-        DEMONSTRAÇÃO EXPERIMENTAL — Utilize somente dados fictícios. Não insira informações íntimas ou identificáveis.
-      </div>
       <div className="ambient ambient-one" />
       <div className="ambient ambient-two" />
 

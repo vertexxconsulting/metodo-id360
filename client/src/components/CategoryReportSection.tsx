@@ -131,7 +131,7 @@ export function CategoryReportSection({
         <div className="text-right text-xs text-[#6b6369]">
           <span>Gerado em {currentDate}</span>
           <span className="block text-[#857b82] font-mono text-[10px]">
-            Versão Experimental 1.0
+            MÉTODO ID360 · Diagnóstico Individual
           </span>
         </div>
       </div>
@@ -219,8 +219,8 @@ export function CategoryReportSection({
       <div className="notice-box mb-6">
         <strong className="text-[#35191f]">Nota metodológica:</strong>{" "}
         {isPessoal
-          ? "Índices de concordância orientada (0–100) estritamente descritivos. Não representam percentis populacionais, maturidade psicológica, saúde mental, competência objetiva ou diagnóstico clínico."
-          : "Os índices descrevem padrões percebidos na rotina de trabalho e liderança. Não são ferramentas de contratação, demissão, promoção ou avaliação punitiva."}
+          ? "Índices calculados (0–100) diretamente a partir das 64 respostas da etapa pessoal, considerando itens diretos e de polaridade invertida para mapear seus pontos de apoio e prioridades de desenvolvimento."
+          : "Índices calculados (0–100) diretamente a partir das 64 respostas da etapa profissional, descrevendo padrões práticos percebidos na rotina de trabalho, gestão e liderança."}
       </div>
 
       {/* Descriptive Map with per-dimension analysis */}
@@ -337,10 +337,10 @@ export function CategoryReportSection({
 
       {/* Privacy note */}
       <div className="text-[11px] text-[#6b6369] leading-relaxed pt-2 border-t border-[#e8e0e1]">
-        <strong>Limites e privacidade:</strong>{" "}
+        <strong>Integridade dos dados:</strong>{" "}
         {isPessoal
-          ? "Instrumento autoral experimental, sem validação psicométrica oficial. Não avalia traumas, transtornos ou feridas emocionais. Dados mantidos sob controle da sessão."
-          : "Os resultados são autorrelatos descritivos. Não são adequados para decisões automatizadas de emprego."}
+          ? "Este relatório reflete fielmente as respostas registradas pelo participante nas 8 dimensões pessoais do Método ID360."
+          : "Este relatório reflete fielmente as respostas registradas pelo participante nas 8 dimensões profissionais e de liderança do Método ID360."}
       </div>
     </article>
   );

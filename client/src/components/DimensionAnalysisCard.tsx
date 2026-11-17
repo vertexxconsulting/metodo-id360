@@ -113,9 +113,14 @@ export function ReportDimensionItem({
             </span>
           ) : null}
         </span>
-        <span className="font-mono text-[#712e3a] text-sm font-extrabold">
-          {analysis.index.toFixed(1)} / 100
-        </span>
+        <div className="text-right">
+          <span className="font-mono text-[#712e3a] text-sm font-extrabold">
+            {analysis.index.toFixed(1)} / 100
+          </span>
+          <span className="block text-[10px] text-[#6b6369] font-mono">
+            Média: {analysis.mean.toFixed(2)}/5.00
+          </span>
+        </div>
       </div>
 
       <div className="id360-bar-container">
@@ -125,32 +130,46 @@ export function ReportDimensionItem({
         />
       </div>
 
+      <div className="flex flex-wrap gap-3 mt-2.5 text-[11px] text-[#5c5359]">
+        <span className="px-2 py-0.5 rounded bg-white border border-[#e8e0e1]">
+          <strong className="text-[#35191f]">Práticas intencionais:</strong>{" "}
+          {analysis.affirmativeMean.toFixed(1)}/5
+        </span>
+        <span className="px-2 py-0.5 rounded bg-white border border-[#e8e0e1]">
+          <strong className="text-[#35191f]">Controle de reatividade:</strong>{" "}
+          {analysis.reactiveMean.toFixed(1)}/5
+        </span>
+      </div>
+
       <p className="text-xs text-[#29262a] leading-relaxed mt-3">
         {analysis.interpretation}
       </p>
 
-      <div className="mt-2.5 text-[11px] text-[#5c5359] space-y-1">
+      <div className="mt-2.5 text-[11px] text-[#5c5359] space-y-1.5">
         <p className="leading-relaxed">
           <strong className="text-[#35191f]">Leitura das respostas:</strong>{" "}
           {analysis.patternNote}
         </p>
-        {analysis.frictionItems[0] ? (
-          <p className="leading-relaxed flex items-start gap-1.5 text-[#583d16]">
-            <AlertCircle size={12} className="shrink-0 mt-0.5 text-[#b45309]" />
-            <span>
-              <strong>Ponto de maior atrito respondido:</strong>{" "}
-              {analysis.frictionItems[0].summary}
-            </span>
-          </p>
-        ) : analysis.strongestItems[0] ? (
-          <p className="leading-relaxed flex items-start gap-1.5 text-[#047857]">
+
+        {analysis.strongestItems.length > 0 && (
+          <div className="leading-relaxed flex items-start gap-1.5 text-[#047857]">
             <CheckCircle2 size={12} className="shrink-0 mt-0.5" />
             <span>
-              <strong>Destaque positivo:</strong>{" "}
-              {analysis.strongestItems[0].summary}
+              <strong>Sustentação nas respostas:</strong>{" "}
+              {analysis.strongestItems.map((item) => item.summary).join(" · ")}
             </span>
-          </p>
-        ) : null}
+          </div>
+        )}
+
+        {analysis.frictionItems.length > 0 && (
+          <div className="leading-relaxed flex items-start gap-1.5 text-[#583d16]">
+            <AlertCircle size={12} className="shrink-0 mt-0.5 text-[#b45309]" />
+            <span>
+              <strong>Pontos de atenção respondidos:</strong>{" "}
+              {analysis.frictionItems.map((item) => item.summary).join(" · ")}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );
