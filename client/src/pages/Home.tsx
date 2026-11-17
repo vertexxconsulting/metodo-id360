@@ -327,6 +327,7 @@ export default function Home() {
         </header>
 
         <section className="landing-grid">
+          {/* Coluna Esquerda: Apresentação e Estrutura do Método */}
           <div className="landing-copy">
             <div className="eyebrow">
               <span className="eyebrow-dot" /> Identidade · Desenvolvimento · Visão 360°
@@ -335,20 +336,105 @@ export default function Home() {
               Descubra seus pontos de apoio e <em>alavancas de liderança.</em>
             </h1>
             <p className="lead-copy">
-              Uma jornada estruturada em duas etapas: 64 afirmações pessoais e 64 afirmações profissionais. Obtenha um mapa descritivo detalhado, temas prioritários de reflexão, plano prático de 30/60/90 dias e conexões entre padrões pessoais e liderança.
+              Uma jornada estruturada em duas etapas complementares: 64 afirmações pessoais e 64 afirmações profissionais. Obtenha uma leitura fiel às suas respostas, com mapa descritivo, pontos de sustentação, alavancas prioritárias e plano prático de 30, 60 e 90 dias.
             </p>
 
-            <div className="dimension-card mt-8 text-left">
-              <h2 className="text-xl font-bold mb-3 text-[#35191f]">Iniciar Avaliação ID360</h2>
+            {/* Card de resumo da arquitetura ID360 */}
+            <div className="mt-6 p-5 rounded-2xl bg-white border border-[#e8e0e1] shadow-sm">
+              <div className="flex items-center justify-between border-b border-[#ece4e5] pb-3.5 mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-xl bg-[#f6e7e9] text-[#712e3a] flex items-center justify-center font-extrabold text-base font-mono">
+                    360°
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#8b3e4b] font-bold block">
+                      ARQUITETURA DA AVALIAÇÃO
+                    </span>
+                    <strong className="text-sm text-[#35191f]">
+                      16 dimensões avaliadas · 128 afirmações
+                    </strong>
+                  </div>
+                </div>
+                <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#fbf5f6] text-[#712e3a] border border-[#dfbfc5]">
+                  <Sparkles size={12} /> 2 Relatórios Completos
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-[#faf6f7] border border-[#ece4e5]">
+                  <span className="font-mono text-[11px] font-extrabold text-[#8b3e4b] block mb-1">
+                    01 · ETAPA PESSOAL
+                  </span>
+                  <strong className="text-[#35191f] block mb-1">
+                    8 dimensões pessoais
+                  </strong>
+                  <p className="text-[#5c5359] text-[11px] leading-relaxed m-0">
+                    Identidade, regulação emocional, confiança, crenças, limites, vínculos, flexibilidade e propósito.
+                  </p>
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#faf6f7] border border-[#ece4e5]">
+                  <span className="font-mono text-[11px] font-extrabold text-[#8b3e4b] block mb-1">
+                    02 · PROFISSIONAL
+                  </span>
+                  <strong className="text-[#35191f] block mb-1">
+                    8 dimensões de liderança
+                  </strong>
+                  <p className="text-[#5c5359] text-[11px] leading-relaxed m-0">
+                    Comunicação, delegação, conflitos, decisão sob pressão, motivação, gestão, adaptação e cultura.
+                  </p>
+                </div>
+
+                <div className="p-3 rounded-xl bg-[#faf6f7] border border-[#ece4e5]">
+                  <span className="font-mono text-[11px] font-extrabold text-[#8b3e4b] block mb-1">
+                    03 · DEVOLUTIVA 360°
+                  </span>
+                  <strong className="text-[#35191f] block mb-1">
+                    Plano 30 / 60 / 90 dias
+                  </strong>
+                  <p className="text-[#5c5359] text-[11px] leading-relaxed m-0">
+                    Análise ao final de cada etapa de 64 perguntas, cruzamento pessoal × liderança e exportação em PDF.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="trust-row">
+              <span>
+                <CheckCircle2 size={15} /> 64 itens pessoais + 64 profissionais
+              </span>
+              <span>
+                <CheckCircle2 size={15} /> Escala balanceada com itens invertidos
+              </span>
+              <span>
+                <CheckCircle2 size={15} /> Relatórios individuais em PDF
+              </span>
+            </div>
+          </div>
+
+          {/* Coluna Direita: Card de Identificação e Início */}
+          <div className="w-full">
+            <div className="dimension-card !mb-0 !p-6 sm:!p-7 shadow-md border-[#dfbfc5]">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#8b3e4b] font-bold">
+                  IDENTIFICAÇÃO DO PARTICIPANTE
+                </span>
+                <span className="text-[11px] font-semibold text-[#6b6369]">
+                  Etapa 1 & 2
+                </span>
+              </div>
+              <h2 className="text-xl font-extrabold mb-1.5 text-[#35191f]">
+                Iniciar Avaliação ID360
+              </h2>
               <p className="text-xs text-[#5c5359] leading-relaxed mb-4">
                 Considere o seu momento real nos últimos 90 dias ao responder cada afirmação.
               </p>
 
-              <div className="notice-box mb-5">
+              <div className="notice-box mb-5 !p-3.5 !text-xs">
                 <strong className="text-[#35191f]">Orientações para resposta:</strong> Responda com sinceridade de acordo com sua vivência real. Todos os índices, pontos de apoio, alavancas e planos de 30/60/90 dias são calculados fielmente a partir das suas respostas em cada pergunta.
               </div>
 
-              <div className="space-y-4">
+              <div className="space-y-3.5">
                 <label className="field-label">
                   <span>Nome completo <b>*</b></span>
                   <input
@@ -360,7 +446,7 @@ export default function Home() {
                   />
                 </label>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="field-label">
                     <span>E-mail (opcional)</span>
                     <input
@@ -381,22 +467,22 @@ export default function Home() {
                   </label>
                 </div>
 
-                <label className="flex items-start gap-3 cursor-pointer text-xs text-[#4e474c] pt-2 select-none">
+                <label className="flex items-start gap-3 cursor-pointer text-xs text-[#4e474c] pt-1.5 select-none">
                   <input
                     type="checkbox"
                     checked={data.consent}
                     onChange={(e) => setData({ ...data, consent: e.target.checked })}
-                    className="mt-0.5 h-4 w-4 rounded border-[#d5cbcd] accent-[#712e3a]"
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#d5cbcd] accent-[#712e3a]"
                   />
-                  <span>
+                  <span className="leading-relaxed">
                     Confirmo que responderei com base na minha vivência real e autorizo o processamento das minhas respostas para geração dos relatórios Pessoal e Profissional.
                   </span>
                 </label>
               </div>
 
-              <div className="landing-actions mt-6">
+              <div className="mt-6">
                 <button
-                  className="primary-btn large w-full md:w-auto"
+                  className="primary-btn large w-full"
                   onClick={handleStart}
                   disabled={!data.consent || !data.participant.trim()}
                 >
@@ -404,56 +490,6 @@ export default function Home() {
                   <ArrowRight size={18} />
                 </button>
               </div>
-            </div>
-
-            <div className="trust-row">
-              <span>
-                <CheckCircle2 size={16} /> 64 itens pessoais + 64 profissionais
-              </span>
-              <span>
-                <CheckCircle2 size={16} /> Escala balanceada com itens invertidos
-              </span>
-              <span>
-                <CheckCircle2 size={16} /> Relatórios individuais em PDF
-              </span>
-            </div>
-          </div>
-
-          <div className="landing-visual">
-            <div className="visual-grid" />
-            <div className="orbit orbit-one" />
-            <div className="orbit orbit-two" />
-            <div className="insight-card insight-main">
-              <div className="card-topline">
-                <span className="tiny-label">MÉTODO ID360</span>
-                <span className="live-dot" />
-              </div>
-              <div className="score-preview">
-                <strong>360°</strong>
-                <span>visão pessoal<br />& profissional</span>
-              </div>
-              <div className="mini-bars">
-                <i />
-                <i />
-                <i />
-                <i />
-              </div>
-              <p>Autoconhecimento aplicado à tomada de decisão e liderança sustentável.</p>
-            </div>
-            <div className="insight-card insight-float">
-              <Sparkles size={18} />
-              <span>
-                Dois relatórios completos<br />
-                <b>Plano 30 / 60 / 90 dias</b>
-              </span>
-            </div>
-            <div className="visual-caption">
-              <span>01</span>
-              <span>Identidade</span>
-              <span>02</span>
-              <span>Relações</span>
-              <span>03</span>
-              <span>Liderança</span>
             </div>
           </div>
         </section>
