@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
   Download,
+  Eye,
+  FileJson,
   Lightbulb,
   Lock,
   MessageCircle,
-  Printer,
   RotateCcw,
   Sparkles,
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "wouter";
@@ -24,9 +26,15 @@ import {
   analyzeFull360,
 } from "@/data/id360Analysis";
 import {
-  CategoryReportSection,
-  Integrated360Banner,
-} from "@/components/CategoryReportSection";
+  buildStageExecutiveReport,
+  generateFullID360EditorialReport,
+  parseImportedEvaluationJSON,
+} from "@/data/id360ReportEngine";
+import {
+  ID360_REVIEW_PRESETS,
+  ID360ReviewPreset,
+} from "@/data/id360Presets";
+import { ID360EditorialReports } from "@/components/ID360EditorialReports";
 
 const STORAGE_KEY = "id360-evaluation-draft";
 
@@ -80,11 +88,36 @@ export default function Home() {
   const [phase, setPhase] = useState<number>(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
+      const previewId = params.get("preview");
+      if (previewId) {
+        const found = ID360_REVIEW_PRESETS.find((p) => p.id === previewId);
+        if (found) {
+          return found.stageState === "stage1_complete" ? 1.5 : 3;
+        }
+      }
       if (params.get("autostart") === "1") return 1;
     }
     return 0;
   }); // 0: Welcome, 1: Pessoal, 1.5: Pessoal Analysis, 2: Profissional, 3: Reports
+
   const [data, setData] = useState<EvaluationState>(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const previewId = params.get("preview");
+      if (previewId) {
+        const found = ID360_REVIEW_PRESETS.find((p) => p.id === previewId);
+        if (found) {
+          return {
+            participant: found.participant,
+            email: found.email,
+            whatsapp: found.whatsapp,
+            consent: true,
+            answers: found.answers,
+            reflections: found.reflections,
+          };
+        }
+      }
+    }
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) return JSON.parse(saved);
@@ -93,8 +126,11 @@ export default function Home() {
     }
     return initialEvaluationState;
   });
-  const [activeReportTab, setActiveReportTab] = useState<"both" | "pessoal" | "profissional">("both");
-  const [leadSaved, setLeadSaved] = useState(false);
+
+  const [showReviewPanel, setShowReviewPanel] = useState<boolean>(false);
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
+  const [, setLeadSaved] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const settingsQuery = trpc.settings.get.useQuery();
   const saveLead = trpc.leads.create.useMutation({
@@ -136,11 +172,98 @@ export default function Home() {
     );
   }, [data.answers.pessoal, data.answers.profissional, data.reflections]);
 
+  // New Editorial Report Engine (Decoupled Scoring, Evidence Selection, Narrative & Crossings)
+  const personalEditorialReport = useMemo(() => {
+    return buildStageExecutiveReport(
+      "pessoal",
+      data.answers.pessoal,
+      data.reflections.pessoal
+    );
+  }, [data.answers.pessoal, data.reflections.pessoal]);
+
+  const fullEditorialReport = useMemo(() => {
+    return generateFullID360EditorialReport(
+      data.answers.pessoal,
+      data.answers.profissional,
+      data.reflections
+    );
+  }, [data.answers.pessoal, data.answers.profissional, data.reflections]);
+
   const personalFocus = personalAnalysis.focusAreas;
   const professionalFocus = full360Analysis.profissional.focusAreas;
 
   const personalAnswerCount = Object.keys(data.answers.pessoal).length;
   const professionalAnswerCount = Object.keys(data.answers.profissional).length;
+
+  const handleApplyReviewPreset = (preset: ID360ReviewPreset) => {
+    if (preset.rawLegacyJson) {
+      const parsed = parseImportedEvaluationJSON(preset.rawLegacyJson);
+      setData({
+        participant: parsed.participant,
+        email: parsed.email,
+        whatsapp: parsed.whatsapp,
+        consent: true,
+        answers: parsed.answers,
+        reflections: parsed.reflections,
+      });
+    } else {
+      setData({
+        participant: preset.participant,
+        email: preset.email,
+        whatsapp: preset.whatsapp,
+        consent: true,
+        answers: preset.answers,
+        reflections: preset.reflections,
+      });
+    }
+    setActivePresetId(preset.id);
+    const nextPhase = preset.stageState === "stage1_complete" ? 1.5 : 3;
+    setPhase(nextPhase);
+    setShowReviewPanel(false);
+    toast.success(`Prévia carregada: ${preset.title}`);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleImportJsonFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const content = String(event.target?.result || "");
+        const imported = parseImportedEvaluationJSON(content);
+        if (imported.personalCount === 0 && imported.professionalCount === 0) {
+          toast.error("O arquivo JSON não contém respostas válidas do ID360.");
+          return;
+        }
+        setData({
+          participant: imported.participant,
+          email: imported.email,
+          whatsapp: imported.whatsapp,
+          consent: true,
+          answers: imported.answers,
+          reflections: imported.reflections,
+        });
+        setActivePresetId("imported_json");
+        const nextPhase = imported.professionalCount > 0 ? 3 : 1.5;
+        setPhase(nextPhase);
+        setShowReviewPanel(false);
+        toast.success(
+          `JSON importado com sucesso (${imported.personalCount} pessoais, ${imported.professionalCount} profissionais).`
+        );
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } catch (err) {
+        toast.error(
+          err instanceof Error
+            ? err.message
+            : "Não foi possível ler o arquivo JSON."
+        );
+      } finally {
+        if (fileInputRef.current) fileInputRef.current.value = "";
+      }
+    };
+    reader.readAsText(file);
+  };
 
   const handleStart = () => {
     if (!data.participant.trim()) {
@@ -197,8 +320,7 @@ export default function Home() {
       setPhase(3);
       window.scrollTo({ top: 0, behavior: "smooth" });
 
-      // Save lead snapshot with complete answer-driven analysis
-      const avgScore = Math.round(full360Analysis.globalIndex);
+      const avgScore = Math.round(fullEditorialReport.globalIndex);
 
       saveLead.mutate({
         answers: {
@@ -213,18 +335,18 @@ export default function Home() {
         diagnosis: {
           maturity: avgScore,
           averageScore: avgScore,
-          level: full360Analysis.globalBandLabel,
+          level: fullEditorialReport.globalBandLabel,
           temperature: "Quente",
           priority: "Alta",
           segment: "Método ID360",
-          focusSummary: `Pessoal: ${personalFocus.map((f) => `${f.name} (${f.index.toFixed(1)})`).join(", ")} | Profissional: ${professionalFocus.map((f) => `${f.name} (${f.index.toFixed(1)})`).join(", ")}`,
-          analiseIntegrada: full360Analysis.crossBalanceHeadline,
-          leituraComparativa: full360Analysis.crossBalanceNarrative,
-          sintesePessoal: personalAnalysis.narrative,
-          sinteseProfissional: full360Analysis.profissional.narrative,
-          pontosFortesPessoais: personalAnalysis.strengths.map((s) => `${s.name} (${s.index.toFixed(1)}/100)`),
-          pontosFortesProfissionais: full360Analysis.profissional.strengths.map((s) => `${s.name} (${s.index.toFixed(1)}/100)`),
-          plano30Dias: `${personalAnalysis.plan30} | ${full360Analysis.profissional.plan30}`,
+          focusSummary: `Pessoal: ${personalEditorialReport.priorityAreas.map((f) => `${f.name} (${f.formattedIndex})`).join(", ")} | Profissional: ${fullEditorialReport.profissional.priorityAreas.map((f) => `${f.name} (${f.formattedIndex})`).join(", ")}`,
+          analiseIntegrada: fullEditorialReport.integratedHeadline,
+          leituraComparativa: fullEditorialReport.integratedExecutiveText,
+          sintesePessoal: personalEditorialReport.executiveSummary,
+          sinteseProfissional: fullEditorialReport.profissional.executiveSummary,
+          pontosFortesPessoais: personalEditorialReport.supportPillars.map((s) => `${s.name} (${s.formattedIndex}/100)`),
+          pontosFortesProfissionais: fullEditorialReport.profissional.supportPillars.map((s) => `${s.name} (${s.formattedIndex}/100)`),
+          plano30Dias: `${personalEditorialReport.plan30} | ${fullEditorialReport.profissional.plan30}`,
           personalScores,
           professionalScores,
         },
@@ -233,18 +355,18 @@ export default function Home() {
   };
 
   const handleReset = () => {
-    if (window.confirm("Deseja apagar todas as respostas e reiniciar a avaliação?")) {
-      setData(initialEvaluationState);
-      setPhase(0);
-      setLeadSaved(false);
-      localStorage.removeItem(STORAGE_KEY);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+    setData(initialEvaluationState);
+    setPhase(0);
+    setActivePresetId(null);
+    setLeadSaved(false);
+    localStorage.removeItem(STORAGE_KEY);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleExportJSON = () => {
     const exportObject = {
-      versao: "1.0",
+      versao: "2.0",
+      metodo: "MÉTODO ID360",
       dataGeracao: new Date().toISOString(),
       participante: data.participant || "Participante",
       email: data.email || null,
@@ -256,33 +378,41 @@ export default function Home() {
         profissional: professionalScores,
       },
       analisePersonalizada: {
-        indiceGlobal: full360Analysis.globalIndex,
-        equilibrio360: full360Analysis.crossBalanceHeadline,
-        leitura360: full360Analysis.crossBalanceNarrative,
+        indiceGlobal: fullEditorialReport.globalIndex,
+        equilibrio360: fullEditorialReport.integratedHeadline,
+        leitura360: fullEditorialReport.integratedExecutiveText,
         pessoal: {
-          indiceGeral: personalAnalysis.overallIndex,
-          diagnostico: personalAnalysis.headline,
-          narrativa: personalAnalysis.narrative,
-          pontosDeApoio: personalAnalysis.strengths.map((s) => s.name),
-          alavancasPrioritarias: personalFocus.map((f) => f.name),
-          plano30_60_90: [personalAnalysis.plan30, personalAnalysis.plan60, personalAnalysis.plan90],
-        },
-        profissional: {
-          indiceGeral: full360Analysis.profissional.overallIndex,
-          diagnostico: full360Analysis.profissional.headline,
-          narrativa: full360Analysis.profissional.narrative,
-          pontosDeApoio: full360Analysis.profissional.strengths.map((s) => s.name),
-          alavancasPrioritarias: professionalFocus.map((f) => f.name),
+          indiceGeral: personalEditorialReport.overallIndex,
+          indiceFormatado: personalEditorialReport.formattedOverallIndex,
+          diagnostico: personalEditorialReport.executiveHeadline,
+          narrativa: personalEditorialReport.executiveSummary,
+          pontosDeApoio: personalEditorialReport.supportPillars.map((s) => s.name),
+          alavancasPrioritarias: personalEditorialReport.priorityAreas.map((f) => f.name),
           plano30_60_90: [
-            full360Analysis.profissional.plan30,
-            full360Analysis.profissional.plan60,
-            full360Analysis.profissional.plan90,
+            personalEditorialReport.plan30,
+            personalEditorialReport.plan60,
+            personalEditorialReport.plan90,
           ],
         },
+        profissional: {
+          indiceGeral: fullEditorialReport.profissional.overallIndex,
+          indiceFormatado: fullEditorialReport.profissional.formattedOverallIndex,
+          diagnostico: fullEditorialReport.profissional.executiveHeadline,
+          narrativa: fullEditorialReport.profissional.executiveSummary,
+          pontosDeApoio: fullEditorialReport.profissional.supportPillars.map((s) => s.name),
+          alavancasPrioritarias: fullEditorialReport.profissional.priorityAreas.map((f) => f.name),
+          plano30_60_90: [
+            fullEditorialReport.profissional.plan30,
+            fullEditorialReport.profissional.plan60,
+            fullEditorialReport.profissional.plan90,
+          ],
+        },
+        cruzamentosPessoalLideranca: fullEditorialReport.crossings,
+        planoIntegradoUnico: fullEditorialReport.integratedPlan,
       },
       focosIdentificados: {
-        pessoal: personalFocus.map((f) => f.name),
-        profissional: professionalFocus.map((f) => f.name),
+        pessoal: personalEditorialReport.priorityAreas.map((f) => f.name),
+        profissional: fullEditorialReport.profissional.priorityAreas.map((f) => f.name),
       },
     };
 
@@ -298,15 +428,96 @@ export default function Home() {
     toast.success("Arquivo JSON exportado com sucesso.");
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
-
   const destinationNumber = settingsQuery.data?.whatsappNumber?.replace(/\D/g, "");
   const whatsAppMessage = `Olá! Concluí a avaliação do MÉTODO ID360 (${data.participant || "Participante"}). Minhas áreas de reflexão pessoal foram: ${personalFocus.map((f) => f.name).join(" e ")}. No profissional foram: ${professionalFocus.map((f) => f.name).join(" e ")}. Gostaria de agendar uma devolutiva / conversa sobre os resultados.`;
   const whatsAppUrl = destinationNumber
     ? `https://wa.me/${destinationNumber}?text=${encodeURIComponent(whatsAppMessage)}`
     : `https://wa.me/?text=${encodeURIComponent(whatsAppMessage)}`;
+
+  const renderReviewPresetsPanel = () => (
+    <>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json,application/json"
+        className="hidden"
+        onChange={handleImportJsonFile}
+      />
+      {showReviewPanel && (
+        <div className="no-print max-w-[1160px] mx-auto mt-3 mb-4 px-4">
+          <div className="bg-white border-2 border-[#712e3a] rounded-2xl p-5 shadow-md">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-4 border-b border-[#eadfe1]">
+              <div>
+                <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-[#712e3a]">
+                  AMBIENTE DE REVISÃO EDITORIAL & IMPORTAÇÃO JSON · MÉTODO ID360
+                </span>
+                <h3 className="text-base md:text-lg font-extrabold text-[#2b161a]">
+                  Prévias Interativas dos Relatórios e Casos de Validação
+                </h3>
+                <p className="text-xs text-[#5c5359]">
+                  Selecione qualquer um dos cenários abaixo para revisar imediatamente os relatórios Pessoal, Profissional Compartilhável, Devolutiva Integrada e Exportação em PDF, ou importe um arquivo JSON anterior.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#f6eff0] text-[#35191f] border border-[#d6c2c6] hover:bg-[#ecdfe2] cursor-pointer flex items-center gap-1.5"
+                >
+                  <Upload size={14} /> Importar JSON Existente
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowReviewPanel(false)}
+                  className="px-3 py-2 rounded-xl text-xs font-semibold text-[#6e5a5e] hover:text-[#2b161a] cursor-pointer"
+                >
+                  Fechar
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {ID360_REVIEW_PRESETS.map((preset) => {
+                const isCurrent = activePresetId === preset.id;
+                return (
+                  <div
+                    key={preset.id}
+                    className={`rounded-xl p-4 border flex flex-col justify-between transition ${
+                      isCurrent
+                        ? "bg-[#f8eff1] border-[#712e3a]"
+                        : "bg-[#fcfafa] border-[#e4dadc] hover:border-[#b99ba1]"
+                    }`}
+                  >
+                    <div>
+                      <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#35191f] text-white mb-2">
+                        {preset.badge}
+                      </span>
+                      <h4 className="text-sm font-bold text-[#2b161a] mb-1">
+                        {preset.title}
+                      </h4>
+                      <div className="text-xs font-semibold text-[#712e3a] mb-2">
+                        {preset.subtitle}
+                      </div>
+                      <p className="text-xs text-[#5c5359] leading-relaxed mb-4">
+                        {preset.description}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleApplyReviewPreset(preset)}
+                      className="w-full py-2 px-3 rounded-lg text-xs font-bold bg-[#712e3a] text-white hover:bg-[#57212b] cursor-pointer transition"
+                    >
+                      Abrir Prévia deste Relatório →
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
 
   // ==========================================
   // PHASE 0: WELCOME & CONSENT
@@ -319,12 +530,28 @@ export default function Home() {
 
         <header className="topbar">
           <Logo />
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => setShowReviewPanel((v) => !v)}
+              className="text-btn flex items-center gap-1.5 font-semibold text-[#712e3a]"
+            >
+              <Eye size={14} /> Prévias de Relatórios
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="text-btn flex items-center gap-1.5"
+            >
+              <FileJson size={14} /> Importar JSON
+            </button>
             <Link href="/interno" className="text-btn">
               <Lock size={14} className="mr-1 inline" /> Painel Interno
             </Link>
           </div>
         </header>
+
+        {renderReviewPresetsPanel()}
 
         <section className="landing-grid">
           {/* Coluna Esquerda: Apresentação e Estrutura do Método */}
@@ -336,7 +563,7 @@ export default function Home() {
               Descubra seus pontos de apoio e <em>alavancas de liderança.</em>
             </h1>
             <p className="lead-copy">
-              Uma jornada estruturada em duas etapas complementares: 64 afirmações pessoais e 64 afirmações profissionais. Obtenha uma leitura fiel às suas respostas, com mapa descritivo, pontos de sustentação, alavancas prioritárias e plano prático de 30, 60 e 90 dias.
+              Uma jornada estruturada em duas etapas sequenciais: 64 afirmações pessoais e 64 afirmações profissionais. Receba sua devolutiva pessoal ao concluir a primeira etapa e, ao concluir a segunda, a devolutiva profissional e a leitura integrada pessoal × liderança.
             </p>
 
             {/* Card de resumo da arquitetura ID360 */}
@@ -356,7 +583,7 @@ export default function Home() {
                   </div>
                 </div>
                 <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#fbf5f6] text-[#712e3a] border border-[#dfbfc5]">
-                  <Sparkles size={12} /> 2 Relatórios Completos
+                  <Sparkles size={12} /> 3 Cadernos em PDF
                 </span>
               </div>
 
@@ -369,7 +596,7 @@ export default function Home() {
                     8 dimensões pessoais
                   </strong>
                   <p className="text-[#5c5359] text-[11px] leading-relaxed m-0">
-                    Identidade, regulação emocional, confiança, crenças, limites, vínculos, flexibilidade e propósito.
+                    Roda de Desenvolvimento Pessoal, citações de itens, divergências internas e plano de 30/60/90 dias.
                   </p>
                 </div>
 
@@ -381,19 +608,19 @@ export default function Home() {
                     8 dimensões de liderança
                   </strong>
                   <p className="text-[#5c5359] text-[11px] leading-relaxed m-0">
-                    Comunicação, delegação, conflitos, decisão sob pressão, motivação, gestão, adaptação e cultura.
+                    Roda de Liderança, situações reais de gestão, exemplos de frases/condutas e modo compartilhável.
                   </p>
                 </div>
 
                 <div className="p-3 rounded-xl bg-[#faf6f7] border border-[#ece4e5]">
                   <span className="font-mono text-[11px] font-extrabold text-[#8b3e4b] block mb-1">
-                    03 · DEVOLUTIVA 360°
+                    03 · LEITURA INTEGRADA
                   </span>
                   <strong className="text-[#35191f] block mb-1">
-                    Plano 30 / 60 / 90 dias
+                    Pessoal × Liderança
                   </strong>
                   <p className="text-[#5c5359] text-[11px] leading-relaxed m-0">
-                    Análise ao final de cada etapa de 64 perguntas, cruzamento pessoal × liderança e exportação em PDF.
+                    Rodas lado a lado, matriz cruzada de 6 colunas e plano único integrado de 30, 60 e 90 dias.
                   </p>
                 </div>
               </div>
@@ -407,7 +634,7 @@ export default function Home() {
                 <CheckCircle2 size={15} /> Escala balanceada com itens invertidos
               </span>
               <span>
-                <CheckCircle2 size={15} /> Relatórios individuais em PDF
+                <CheckCircle2 size={15} /> Exportação PDF individual e integrada
               </span>
             </div>
           </div>
@@ -480,7 +707,7 @@ export default function Home() {
                 </label>
               </div>
 
-              <div className="mt-6">
+              <div className="mt-6 space-y-2.5">
                 <button
                   className="primary-btn large w-full"
                   onClick={handleStart}
@@ -488,6 +715,13 @@ export default function Home() {
                 >
                   <span>Começar avaliação pessoal (Etapa 1 de 2)</span>
                   <ArrowRight size={18} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowReviewPanel((v) => !v)}
+                  className="w-full py-2.5 px-4 rounded-xl text-xs font-bold border border-[#d9c5c9] bg-[#faf6f7] text-[#712e3a] hover:bg-[#f2e8ea] cursor-pointer transition flex items-center justify-center gap-2"
+                >
+                  <Eye size={14} /> Revisar Prévias dos Novos Relatórios ID360 (3 Casos)
                 </button>
               </div>
             </div>
@@ -673,12 +907,12 @@ export default function Home() {
               >
                 {phase === 1 ? (
                   <>
-                    <span>Concluir Etapa 1 e Ver Análise Pessoal ({answerCount}/64)</span>
+                    <span>Concluir Etapa 1 e Ver Devolutiva Pessoal ({answerCount}/64)</span>
                     <ArrowRight size={17} />
                   </>
                 ) : (
                   <>
-                    <span>Gerar Análise 360° e Relatórios ({answerCount}/64)</span>
+                    <span>Concluir Etapa 2 e Gerar Devolutiva 360° ({answerCount}/64)</span>
                     <Sparkles size={17} />
                   </>
                 )}
@@ -691,7 +925,7 @@ export default function Home() {
   }
 
   // ==========================================
-  // PHASE 1.5: PESSOAL STAGE ANALYSIS SUMMARY
+  // PHASE 1.5: PESSOAL STAGE REPORT (AFTER 64 ITEMS)
   // ==========================================
   if (phase === 1.5) {
     const currentDate = new Date().toLocaleDateString("pt-BR");
@@ -701,65 +935,50 @@ export default function Home() {
         <div className="ambient ambient-one" />
         <div className="ambient ambient-two" />
 
-        <header className="topbar flow-topbar">
+        <header className="topbar result-topbar no-print">
           <Logo />
-          <div className="flow-meta">
-            <span className="text-xs text-rose-100">
-              Participante: <b className="text-white">{data.participant || "Participante"}</b>
-            </span>
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <button
-              aria-label="Reiniciar"
-              className="close-btn"
+              type="button"
+              onClick={() => setShowReviewPanel((v) => !v)}
+              className="text-btn flex items-center gap-1.5 font-semibold text-[#712e3a]"
+            >
+              <Eye size={14} /> Prévias de Revisão
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="text-btn flex items-center gap-1.5"
+            >
+              <FileJson size={14} /> Importar JSON
+            </button>
+            <button
+              type="button"
+              className="text-btn"
               onClick={handleReset}
               title="Reiniciar avaliação"
             >
-              <RotateCcw size={16} />
+              <RotateCcw size={15} /> Reiniciar
             </button>
           </div>
         </header>
 
-        <section className="result-wrap max-w-4xl">
-          <div className="result-intro">
-            <div className="eyebrow">
-              <span className="eyebrow-dot success" /> Etapa 1 de 2 Concluída
-            </div>
-            <h1>
-              Análise da Etapa <em>Pessoal.</em>
-            </h1>
-            <p className="mt-2 text-[#5c5359]">
-              Abaixo está a leitura gerada diretamente a partir das suas 64 respostas pessoais. Revise seus pontos de apoio e alavancas antes de seguir para a Etapa Profissional & Liderança.
-            </p>
+        {renderReviewPresetsPanel()}
 
-            <div className="flex flex-wrap items-center gap-3 mt-6">
-              <button
-                type="button"
-                className="primary-btn large"
-                onClick={handleNextPhase}
-              >
-                <span>Avançar para Etapa Profissional (Etapa 2 de 2)</span>
-                <ArrowRight size={18} />
-              </button>
-              <button
-                type="button"
-                className="secondary-btn"
-                onClick={() => {
-                  setPhase(1);
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
-              >
-                <ArrowLeft size={15} /> Revisar respostas pessoais
-              </button>
-            </div>
-          </div>
-
-          <CategoryReportSection
-            analysis={personalAnalysis}
-            participant={data.participant || "Participante"}
-            currentDate={currentDate}
-            reflection={data.reflections.pessoal}
+        <section className="result-wrap max-w-5xl">
+          <ID360EditorialReports
+            mode="stage1_only"
+            participantName={data.participant || "Participante"}
+            participantEmail={data.email}
+            participantWhatsapp={data.whatsapp}
+            dateStr={currentDate}
+            personalReport={personalEditorialReport}
+            onContinueToProfessional={handleNextPhase}
+            onExportJSON={handleExportJSON}
+            onRestart={handleReset}
           />
 
-          <div className="question-footer">
+          <div className="question-footer no-print mt-8">
             <button
               type="button"
               className="back-btn"
@@ -768,7 +987,7 @@ export default function Home() {
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
             >
-              <ArrowLeft size={16} /> Revisar Etapa Pessoal
+              <ArrowLeft size={16} /> Revisar Respostas da Etapa Pessoal
             </button>
             <button
               type="button"
@@ -785,7 +1004,7 @@ export default function Home() {
   }
 
   // ==========================================
-  // PHASE 3: REPORTS
+  // PHASE 3: FULL 360 REPORTS (PERSONAL + PROFESSIONAL + INTEGRATED)
   // ==========================================
   const currentDate = new Date().toLocaleDateString("pt-BR");
 
@@ -797,7 +1016,31 @@ export default function Home() {
       {/* Header Actions */}
       <header className="topbar result-topbar no-print">
         <Logo />
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => setShowReviewPanel((v) => !v)}
+            className="text-btn flex items-center gap-1.5 font-semibold text-[#712e3a]"
+          >
+            <Eye size={14} /> Prévias de Revisão
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="text-btn flex items-center gap-1.5"
+          >
+            <FileJson size={14} /> Importar JSON
+          </button>
+          {destinationNumber ? (
+            <a
+              href={whatsAppUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-btn flex items-center gap-1 text-[#712e3a]"
+            >
+              <MessageCircle size={14} /> WhatsApp
+            </a>
+          ) : null}
           <Link href="/interno" className="text-btn">
             <Lock size={14} className="mr-1 inline" /> Painel Interno
           </Link>
@@ -807,98 +1050,23 @@ export default function Home() {
         </div>
       </header>
 
-      <section className="result-wrap max-w-4xl">
-        {/* Intro Banner */}
-        <div className="result-intro no-print">
-          <div className="eyebrow">
-            <span className="eyebrow-dot success" /> Avaliação Concluída
-          </div>
-          <h1>
-            Seu Mapa de Desenvolvimento <em>360°.</em>
-          </h1>
-          <p className="mt-2 text-[#5c5359]">
-            Parabéns, {data.participant || "Participante"}. Os dois relatórios personalizados (Pessoal e Profissional) foram calculados com base nas suas 128 afirmações.
-          </p>
+      {renderReviewPresetsPanel()}
 
-          <div className="flex flex-wrap items-center gap-3 mt-6">
-            <button className="primary-btn" onClick={handlePrint}>
-              <Printer size={17} /> Imprimir / Salvar em PDF
-            </button>
-            <button className="secondary-btn" onClick={handleExportJSON}>
-              <Download size={17} /> Exportar Respostas JSON
-            </button>
-            {destinationNumber ? (
-              <a
-                href={whatsAppUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="secondary-btn text-[#712e3a] border-[#8b3e4b]"
-              >
-                <MessageCircle size={17} /> Enviar no WhatsApp
-              </a>
-            ) : null}
-          </div>
-
-          {/* View Tab Selector */}
-          <div className="flex items-center gap-2 mt-6 pt-4 border-t border-[#e8e0e1]">
-            <span className="text-xs text-[#6b6369] font-medium mr-2">Exibir:</span>
-            <button
-              type="button"
-              className={`tab-pill ${activeReportTab === "both" ? "active" : ""}`}
-              onClick={() => setActiveReportTab("both")}
-            >
-              Ambos os Relatórios
-            </button>
-            <button
-              type="button"
-              className={`tab-pill ${activeReportTab === "pessoal" ? "active" : ""}`}
-              onClick={() => setActiveReportTab("pessoal")}
-            >
-              Apenas Pessoal
-            </button>
-            <button
-              type="button"
-              className={`tab-pill ${activeReportTab === "profissional" ? "active" : ""}`}
-              onClick={() => setActiveReportTab("profissional")}
-            >
-              Apenas Profissional
-            </button>
-          </div>
-        </div>
-
-        {/* ======================================================== */}
-        {/* INTEGRATED 360 SYNTHESIS */}
-        {/* ======================================================== */}
-        <Integrated360Banner analysis={full360Analysis} />
-
-        {/* ======================================================== */}
-        {/* REPORT 1: PESSOAL */}
-        {/* ======================================================== */}
-        {(activeReportTab === "both" || activeReportTab === "pessoal") && (
-          <CategoryReportSection
-            analysis={full360Analysis.pessoal}
-            participant={data.participant || "Participante"}
-            currentDate={currentDate}
-            reflection={data.reflections.pessoal}
-          />
-        )}
-
-        {/* ======================================================== */}
-        {/* REPORT 2: PROFISSIONAL */}
-        {/* ======================================================== */}
-        {(activeReportTab === "both" || activeReportTab === "profissional") && (
-          <CategoryReportSection
-            analysis={full360Analysis.profissional}
-            participant={data.participant || "Participante"}
-            currentDate={currentDate}
-            reflection={data.reflections.profissional}
-            crossConnections={full360Analysis.crossConnections}
-            pageBreak
-          />
-        )}
+      <section className="result-wrap max-w-5xl">
+        <ID360EditorialReports
+          mode="full_360"
+          participantName={data.participant || "Participante"}
+          participantEmail={data.email}
+          participantWhatsapp={data.whatsapp}
+          dateStr={currentDate}
+          personalReport={personalEditorialReport}
+          fullReport={fullEditorialReport}
+          onExportJSON={handleExportJSON}
+          onRestart={handleReset}
+        />
 
         {/* Footer print note */}
-        <footer className="landing-footer result-footer no-print">
+        <footer className="landing-footer result-footer no-print mt-8">
           <span>MÉTODO ID360 · Identidade · Desenvolvimento · Visão 360°</span>
           <button className="subtle-btn" onClick={handleReset}>
             Iniciar nova avaliação <RotateCcw size={13} className="ml-1 inline" />

@@ -4,8 +4,47 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
     <meta name="theme-color" content="#35191f" />
-    <meta name="description" content="Protótipo experimental de autoconhecimento e liderança com avaliação pessoal e profissional 360°." />
+    <meta name="description" content="MÉTODO ID360 — Diagnóstico de Autoconhecimento e Liderança com avaliação pessoal, profissional e leitura integrada 360°." />
     <title>MÉTODO ID360 — Diagnóstico 360</title>
+    <script>
+      (function () {
+        try {
+          var desc =
+            Object.getOwnPropertyDescriptor(window, "fetch") ||
+            Object.getOwnPropertyDescriptor(Window.prototype, "fetch");
+          if (desc && desc.get && !desc.set && desc.configurable !== false) {
+            var currentFetch = window.fetch.bind(window);
+            Object.defineProperty(window, "fetch", {
+              configurable: true,
+              enumerable: true,
+              get: function () {
+                return currentFetch;
+              },
+              set: function (fn) {
+                if (typeof fn === "function") {
+                  currentFetch = fn;
+                }
+              },
+            });
+          }
+        } catch (_) {}
+        window.addEventListener(
+          "error",
+          function (e) {
+            if (
+              e &&
+              typeof e.message === "string" &&
+              e.message.indexOf("Cannot set property fetch") !== -1
+            ) {
+              e.stopImmediatePropagation();
+              e.preventDefault();
+              return true;
+            }
+          },
+          true
+        );
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />

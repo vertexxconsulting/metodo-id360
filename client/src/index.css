@@ -411,8 +411,8 @@ h1 em { color: var(--wine-rose); font-style: normal; }
 }
 
 @media (max-width: 620px) {
-  .landing-grid, .landing-footer, .flow-wrap, .result-wrap, .internal-wrap { width: min(100% - 32px, 540px); }
-  .topbar { width: 100%; height: 70px; padding: 0 18px; }
+  .landing-grid, .landing-footer, .flow-wrap, .result-wrap, .internal-wrap { width: min(100% - 28px, 540px); }
+  .topbar { width: 100%; min-height: 68px; height: auto; padding: 10px 16px; flex-wrap: wrap; gap: 8px; }
   .landing-copy h1 { font-size: clamp(28px, 7.5vw, 36px); }
   .lead-copy { font-size: 14px; }
   .landing-footer { flex-direction: column; gap: 8px; text-align: center; }
@@ -421,18 +421,37 @@ h1 em { color: var(--wine-rose); font-style: normal; }
   .settings-form input, .settings-form .primary-btn { width: 100%; }
 }
 
-/* Print Rules - Exactly matching ID360 export specifications */
+/* Print Rules - Editorial PDF Export Specifications for MÉTODO ID360 */
 @media print {
+  @page {
+    size: A4;
+    margin: 14mm 12mm;
+  }
   header, .topbar, .ambient, .no-print, footer, .landing-actions, .actions { display: none !important; }
-  body, html { background: #ffffff !important; color: #29262a !important; font-family: Inter, system-ui, Arial, sans-serif !important; }
-  .app-shell { background: #ffffff !important; color: #29262a !important; }
+  body, html {
+    background: #ffffff !important;
+    color: #29262a !important;
+    font-family: Inter, system-ui, Arial, sans-serif !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .app-shell, .result-shell { background: #ffffff !important; color: #29262a !important; min-height: auto !important; padding: 0 !important; }
   .app-shell::before { display: none !important; }
-  .id360-report-card { background: #ffffff !important; color: #29262a !important; border: 1px solid #e8e0e1 !important; box-shadow: none !important; break-inside: avoid; margin-bottom: 24px; padding: 24px; }
-  .id360-bar-container { background: #eee !important; border-radius: 20px; }
-  .id360-bar-fill { background: #85424d !important; }
-  .id360-bar-fill.focus-bar { background: #b45309 !important; }
-  .notice-box { background: #f9f1e6 !important; color: #583d16 !important; border-color: #ebd9c3 !important; }
-  .hypotheses-box { background: #fbf5f6 !important; border-left: 3px solid #8b3e4b !important; color: #29262a !important; }
-  .report-break { break-before: page; }
-  h1, h2, h3, strong { color: #35191f !important; }
+  .result-wrap { width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; }
+  .id360-report-card, .id360-print-card, .id360-wheel-card {
+    background: #ffffff !important;
+    color: #29262a !important;
+    border: 1px solid #d5c8cb !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 16px !important;
+  }
+  .id360-page-break, .report-break {
+    break-before: page;
+    page-break-before: always;
+  }
+  table { width: 100% !important; border-collapse: collapse !important; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  svg { max-height: 360px !important; }
 }
