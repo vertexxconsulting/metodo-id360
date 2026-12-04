@@ -71,12 +71,13 @@ const initialEvaluationState: EvaluationState = {
 export function Logo() {
   return (
     <div className="brand-mark" aria-label="Método ID360">
-      <span className="brand-bars">
-        <i />
-        <i />
-        <i />
-      </span>
-      <span>
+      <img
+        src="/assets/aistudio/logo_a7834b7c.png"
+        alt="ID360"
+        className="brand-logo-img"
+      />
+      <span className="brand-mark-divider hidden sm:inline-block" />
+      <span className="hidden sm:block">
         <strong>MÉTODO ID360</strong>
         <small>Identidade · Desenvolvimento · Visão 360°</small>
       </span>
@@ -445,16 +446,16 @@ export default function Home() {
       />
       {showReviewPanel && (
         <div className="no-print max-w-[1160px] mx-auto mt-3 mb-4 px-4">
-          <div className="bg-white border-2 border-[#712e3a] rounded-2xl p-5 shadow-md">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-4 border-b border-[#eadfe1]">
+          <div className="bg-white border-2 border-[#1a293f] rounded-2xl p-5 shadow-md">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-4 border-b border-[#dce1e7]">
               <div>
-                <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-[#712e3a]">
+                <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-[#896f3d]">
                   AMBIENTE DE REVISÃO EDITORIAL & IMPORTAÇÃO JSON · MÉTODO ID360
                 </span>
-                <h3 className="text-base md:text-lg font-extrabold text-[#2b161a]">
+                <h3 className="text-base md:text-lg font-extrabold text-[#1a293f]">
                   Prévias Interativas dos Relatórios e Casos de Validação
                 </h3>
-                <p className="text-xs text-[#5c5359]">
+                <p className="text-xs text-[#404751]">
                   Selecione qualquer um dos cenários abaixo para revisar imediatamente os relatórios Pessoal, Profissional Compartilhável, Devolutiva Integrada e Exportação em PDF, ou importe um arquivo JSON anterior.
                 </p>
               </div>
@@ -462,14 +463,14 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#f6eff0] text-[#35191f] border border-[#d6c2c6] hover:bg-[#ecdfe2] cursor-pointer flex items-center gap-1.5"
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#f4f6f8] text-[#1a293f] border border-[#cbd2db] hover:bg-[#e8ecf2] cursor-pointer flex items-center gap-1.5"
                 >
                   <Upload size={14} /> Importar JSON Existente
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowReviewPanel(false)}
-                  className="px-3 py-2 rounded-xl text-xs font-semibold text-[#6e5a5e] hover:text-[#2b161a] cursor-pointer"
+                  className="px-3 py-2 rounded-xl text-xs font-semibold text-[#404751] hover:text-[#1a293f] cursor-pointer"
                 >
                   Fechar
                 </button>
@@ -484,28 +485,28 @@ export default function Home() {
                     key={preset.id}
                     className={`rounded-xl p-4 border flex flex-col justify-between transition ${
                       isCurrent
-                        ? "bg-[#f8eff1] border-[#712e3a]"
-                        : "bg-[#fcfafa] border-[#e4dadc] hover:border-[#b99ba1]"
+                        ? "bg-[#faf7f0] border-[#896f3d]"
+                        : "bg-[#f8f9fb] border-[#dce1e7] hover:border-[#896f3d]"
                     }`}
                   >
                     <div>
-                      <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#35191f] text-white mb-2">
+                      <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#1a293f] text-white mb-2">
                         {preset.badge}
                       </span>
-                      <h4 className="text-sm font-bold text-[#2b161a] mb-1">
+                      <h4 className="text-sm font-bold text-[#1a293f] mb-1">
                         {preset.title}
                       </h4>
-                      <div className="text-xs font-semibold text-[#712e3a] mb-2">
+                      <div className="text-xs font-semibold text-[#896f3d] mb-2">
                         {preset.subtitle}
                       </div>
-                      <p className="text-xs text-[#5c5359] leading-relaxed mb-4">
+                      <p className="text-xs text-[#404751] leading-relaxed mb-4">
                         {preset.description}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleApplyReviewPreset(preset)}
-                      className="w-full py-2 px-3 rounded-lg text-xs font-bold bg-[#712e3a] text-white hover:bg-[#57212b] cursor-pointer transition"
+                      className="w-full py-2 px-3 rounded-lg text-xs font-bold bg-[#1a293f] text-white hover:bg-[#121d2d] cursor-pointer transition"
                     >
                       Abrir Prévia deste Relatório →
                     </button>
@@ -534,19 +535,19 @@ export default function Home() {
             <button
               type="button"
               onClick={() => setShowReviewPanel((v) => !v)}
-              className="text-btn flex items-center gap-1.5 font-semibold text-[#712e3a]"
+              className="text-btn flex items-center gap-1.5 font-semibold"
             >
-              <Eye size={14} /> Prévias de Relatórios
+              <Eye size={14} className="text-[#d6be8a]" /> Prévias de Relatórios
             </button>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               className="text-btn flex items-center gap-1.5"
             >
-              <FileJson size={14} /> Importar JSON
+              <FileJson size={14} className="text-[#d6be8a]" /> Importar JSON
             </button>
             <Link href="/interno" className="text-btn">
-              <Lock size={14} className="mr-1 inline" /> Painel Interno
+              <Lock size={14} className="mr-1 inline text-[#d6be8a]" /> Painel Interno
             </Link>
           </div>
         </header>
@@ -567,59 +568,59 @@ export default function Home() {
             </p>
 
             {/* Card de resumo da arquitetura ID360 */}
-            <div className="mt-6 p-5 rounded-2xl bg-white border border-[#e8e0e1] shadow-sm">
-              <div className="flex items-center justify-between border-b border-[#ece4e5] pb-3.5 mb-4">
+            <div className="mt-6 p-5 rounded-2xl bg-white border border-[#dce1e7] shadow-sm">
+              <div className="flex items-center justify-between border-b border-[#e4e8ee] pb-3.5 mb-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-xl bg-[#f6e7e9] text-[#712e3a] flex items-center justify-center font-extrabold text-base font-mono">
+                  <div className="w-11 h-11 rounded-xl bg-[#1a293f] text-[#e8d5ad] flex items-center justify-center font-extrabold text-base font-mono">
                     360°
                   </div>
                   <div>
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#8b3e4b] font-bold block">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#896f3d] font-bold block">
                       ARQUITETURA DA AVALIAÇÃO
                     </span>
-                    <strong className="text-sm text-[#35191f]">
+                    <strong className="text-sm text-[#1a293f]">
                       16 dimensões avaliadas · 128 afirmações
                     </strong>
                   </div>
                 </div>
-                <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#fbf5f6] text-[#712e3a] border border-[#dfbfc5]">
+                <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#faf7f0] text-[#896f3d] border border-[#e2d5be]">
                   <Sparkles size={12} /> 3 Cadernos em PDF
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-[#faf6f7] border border-[#ece4e5]">
-                  <span className="font-mono text-[11px] font-extrabold text-[#8b3e4b] block mb-1">
+                <div className="p-3 rounded-xl bg-[#f8f9fb] border border-[#dce1e7]">
+                  <span className="font-mono text-[11px] font-extrabold text-[#896f3d] block mb-1">
                     01 · ETAPA PESSOAL
                   </span>
-                  <strong className="text-[#35191f] block mb-1">
+                  <strong className="text-[#1a293f] block mb-1">
                     8 dimensões pessoais
                   </strong>
-                  <p className="text-[#5c5359] text-[11px] leading-relaxed m-0">
+                  <p className="text-[#404751] text-[11px] leading-relaxed m-0">
                     Roda de Desenvolvimento Pessoal, citações de itens, divergências internas e plano de 30/60/90 dias.
                   </p>
                 </div>
 
-                <div className="p-3 rounded-xl bg-[#faf6f7] border border-[#ece4e5]">
-                  <span className="font-mono text-[11px] font-extrabold text-[#8b3e4b] block mb-1">
+                <div className="p-3 rounded-xl bg-[#f8f9fb] border border-[#dce1e7]">
+                  <span className="font-mono text-[11px] font-extrabold text-[#896f3d] block mb-1">
                     02 · PROFISSIONAL
                   </span>
-                  <strong className="text-[#35191f] block mb-1">
+                  <strong className="text-[#1a293f] block mb-1">
                     8 dimensões de liderança
                   </strong>
-                  <p className="text-[#5c5359] text-[11px] leading-relaxed m-0">
+                  <p className="text-[#404751] text-[11px] leading-relaxed m-0">
                     Roda de Liderança, situações reais de gestão, exemplos de frases/condutas e modo compartilhável.
                   </p>
                 </div>
 
-                <div className="p-3 rounded-xl bg-[#faf6f7] border border-[#ece4e5]">
-                  <span className="font-mono text-[11px] font-extrabold text-[#8b3e4b] block mb-1">
+                <div className="p-3 rounded-xl bg-[#f8f9fb] border border-[#dce1e7]">
+                  <span className="font-mono text-[11px] font-extrabold text-[#896f3d] block mb-1">
                     03 · LEITURA INTEGRADA
                   </span>
-                  <strong className="text-[#35191f] block mb-1">
+                  <strong className="text-[#1a293f] block mb-1">
                     Pessoal × Liderança
                   </strong>
-                  <p className="text-[#5c5359] text-[11px] leading-relaxed m-0">
+                  <p className="text-[#404751] text-[11px] leading-relaxed m-0">
                     Rodas lado a lado, matriz cruzada de 6 colunas e plano único integrado de 30, 60 e 90 dias.
                   </p>
                 </div>
@@ -641,24 +642,24 @@ export default function Home() {
 
           {/* Coluna Direita: Card de Identificação e Início */}
           <div className="w-full">
-            <div className="dimension-card !mb-0 !p-6 sm:!p-7 shadow-md border-[#dfbfc5]">
+            <div className="dimension-card !mb-0 !p-6 sm:!p-7 shadow-md border-[#cbd2db]">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-[#8b3e4b] font-bold">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#896f3d] font-bold">
                   IDENTIFICAÇÃO DO PARTICIPANTE
                 </span>
-                <span className="text-[11px] font-semibold text-[#6b6369]">
+                <span className="text-[11px] font-semibold text-[#404751]">
                   Etapa 1 & 2
                 </span>
               </div>
-              <h2 className="text-xl font-extrabold mb-1.5 text-[#35191f]">
+              <h2 className="text-xl font-extrabold mb-1.5 text-[#1a293f]">
                 Iniciar Avaliação ID360
               </h2>
-              <p className="text-xs text-[#5c5359] leading-relaxed mb-4">
+              <p className="text-xs text-[#404751] leading-relaxed mb-4">
                 Considere o seu momento real nos últimos 90 dias ao responder cada afirmação.
               </p>
 
               <div className="notice-box mb-5 !p-3.5 !text-xs">
-                <strong className="text-[#35191f]">Orientações para resposta:</strong> Responda com sinceridade de acordo com sua vivência real. Todos os índices, pontos de apoio, alavancas e planos de 30/60/90 dias são calculados fielmente a partir das suas respostas em cada pergunta.
+                <strong className="text-[#1a293f]">Orientações para resposta:</strong> Responda com sinceridade de acordo com sua vivência real. Todos os índices, pontos de apoio, alavancas e planos de 30/60/90 dias são calculados fielmente a partir das suas respostas em cada pergunta.
               </div>
 
               <div className="space-y-3.5">
@@ -694,12 +695,12 @@ export default function Home() {
                   </label>
                 </div>
 
-                <label className="flex items-start gap-3 cursor-pointer text-xs text-[#4e474c] pt-1.5 select-none">
+                <label className="flex items-start gap-3 cursor-pointer text-xs text-[#404751] pt-1.5 select-none">
                   <input
                     type="checkbox"
                     checked={data.consent}
                     onChange={(e) => setData({ ...data, consent: e.target.checked })}
-                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#d5cbcd] accent-[#712e3a]"
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#cbd2db] accent-[#1a293f]"
                   />
                   <span className="leading-relaxed">
                     Confirmo que responderei com base na minha vivência real e autorizo o processamento das minhas respostas para geração dos relatórios Pessoal e Profissional.
@@ -719,9 +720,9 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={() => setShowReviewPanel((v) => !v)}
-                  className="w-full py-2.5 px-4 rounded-xl text-xs font-bold border border-[#d9c5c9] bg-[#faf6f7] text-[#712e3a] hover:bg-[#f2e8ea] cursor-pointer transition flex items-center justify-center gap-2"
+                  className="w-full py-2.5 px-4 rounded-xl text-xs font-bold border border-[#e2d5be] bg-[#faf7f0] text-[#1a293f] hover:bg-[#f3ecd9] cursor-pointer transition flex items-center justify-center gap-2"
                 >
-                  <Eye size={14} /> Revisar Prévias dos Novos Relatórios ID360 (3 Casos)
+                  <Eye size={14} className="text-[#896f3d]" /> Revisar Prévias dos Novos Relatórios ID360 (3 Casos)
                 </button>
               </div>
             </div>
@@ -754,7 +755,7 @@ export default function Home() {
         <header className="topbar flow-topbar">
           <Logo />
           <div className="flow-meta">
-            <span className="text-xs text-rose-100">
+            <span className="text-xs text-slate-200">
               Participante: <b className="text-white">{data.participant || "Participante"}</b>
             </span>
             <button
@@ -787,8 +788,8 @@ export default function Home() {
 
           {/* Quick scale helper box */}
           <div className="notice-box cyan mb-8">
-            <strong className="block text-[#35191f] mb-1 font-bold">Escala de Resposta:</strong>
-            <span className="text-xs text-[#5c5359]">
+            <strong className="block text-[#1a293f] mb-1 font-bold">Escala de Resposta:</strong>
+            <span className="text-xs text-[#404751]">
               <b>1</b> = Discordo totalmente · <b>2</b> = Discordo · <b>3</b> = Neutro / Às vezes · <b>4</b> = Concordo · <b>5</b> = Concordo totalmente
             </span>
           </div>
@@ -805,7 +806,7 @@ export default function Home() {
                 <div key={dim.name} className="dimension-card">
                   <div className="dimension-header">
                     <div className="dimension-title">
-                      <span className="text-[#8b3e4b] font-mono text-sm font-bold">0{di + 1}</span>
+                      <span className="text-[#896f3d] font-mono text-sm font-bold">0{di + 1}</span>
                       <span>{dim.name}</span>
                     </div>
                     <span className={`dimension-badge ${isDimComplete ? "complete" : ""}`}>
@@ -823,7 +824,7 @@ export default function Home() {
                       return (
                         <div key={id} className="item-row">
                           <div className="item-text">
-                            <span className="text-[#8b3e4b] font-mono text-xs mr-2 font-bold">{questionNumber}.</span>
+                            <span className="text-[#896f3d] font-mono text-xs mr-2 font-bold">{questionNumber}.</span>
                             {item.text}
                           </div>
 
@@ -860,15 +861,15 @@ export default function Home() {
 
           {/* Reflection TextArea */}
           <div className="dimension-card mt-8">
-            <h3 className="text-base font-bold text-[#35191f] mb-2 flex items-center gap-2">
-              <Lightbulb size={18} className="text-[#b45309]" />
+            <h3 className="text-base font-bold text-[#1a293f] mb-2 flex items-center gap-2">
+              <Lightbulb size={18} className="text-[#896f3d]" />
               Contexto e Reflexão (opcional)
             </h3>
-            <p className="text-xs text-[#5c5359] mb-3">
+            <p className="text-xs text-[#404751] mb-3">
               Qual situação recente você gostaria de trabalhar no seu desenvolvimento {category === "pessoal" ? "pessoal" : "profissional e liderança"}?
             </p>
             <textarea
-              className="w-full bg-white border border-[#d5cbcd] rounded-xl p-3 text-sm text-[#29262a] focus:outline-none focus:border-[#8b3e4b]"
+              className="w-full bg-white border border-[#cbd2db] rounded-xl p-3 text-sm text-[#1a293f] focus:outline-none focus:border-[#896f3d]"
               rows={3}
               value={data.reflections[category]}
               onChange={(e) => handleReflection(category, e.target.value)}
@@ -941,16 +942,16 @@ export default function Home() {
             <button
               type="button"
               onClick={() => setShowReviewPanel((v) => !v)}
-              className="text-btn flex items-center gap-1.5 font-semibold text-[#712e3a]"
+              className="text-btn flex items-center gap-1.5 font-semibold"
             >
-              <Eye size={14} /> Prévias de Revisão
+              <Eye size={14} className="text-[#d6be8a]" /> Prévias de Revisão
             </button>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               className="text-btn flex items-center gap-1.5"
             >
-              <FileJson size={14} /> Importar JSON
+              <FileJson size={14} className="text-[#d6be8a]" /> Importar JSON
             </button>
             <button
               type="button"
@@ -1020,29 +1021,29 @@ export default function Home() {
           <button
             type="button"
             onClick={() => setShowReviewPanel((v) => !v)}
-            className="text-btn flex items-center gap-1.5 font-semibold text-[#712e3a]"
+            className="text-btn flex items-center gap-1.5 font-semibold"
           >
-            <Eye size={14} /> Prévias de Revisão
+            <Eye size={14} className="text-[#d6be8a]" /> Prévias de Revisão
           </button>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             className="text-btn flex items-center gap-1.5"
           >
-            <FileJson size={14} /> Importar JSON
+            <FileJson size={14} className="text-[#d6be8a]" /> Importar JSON
           </button>
           {destinationNumber ? (
             <a
               href={whatsAppUrl}
               target="_blank"
               rel="noreferrer"
-              className="text-btn flex items-center gap-1 text-[#712e3a]"
+              className="text-btn flex items-center gap-1"
             >
-              <MessageCircle size={14} /> WhatsApp
+              <MessageCircle size={14} className="text-[#d6be8a]" /> WhatsApp
             </a>
           ) : null}
           <Link href="/interno" className="text-btn">
-            <Lock size={14} className="mr-1 inline" /> Painel Interno
+            <Lock size={14} className="mr-1 inline text-[#d6be8a]" /> Painel Interno
           </Link>
           <button className="text-btn" onClick={handleReset}>
             <RotateCcw size={15} /> Reiniciar

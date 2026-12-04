@@ -81,7 +81,7 @@ export default function Internal() {
   return (
     <main className="app-shell internal-shell">
       <div className="ambient ambient-one" /><div className="ambient ambient-two" />
-      <header className="topbar internal-topbar"><Logo /><div className="internal-user flex items-center gap-3 text-xs text-rose-100"><span className="inline-flex items-center gap-1.5"><ShieldCheck size={14} /> Área administrativa</span><button className="text-btn" onClick={() => logout()}>Sair</button></div></header>
+      <header className="topbar internal-topbar"><Logo /><div className="internal-user flex items-center gap-3 text-xs text-slate-200"><span className="inline-flex items-center gap-1.5"><ShieldCheck size={14} /> Área administrativa</span><button className="text-btn" onClick={() => logout()}>Sair</button></div></header>
       <section className="internal-wrap">
         <div className="internal-heading"><div><div className="eyebrow"><span className="eyebrow-dot success" /> Sistema interno</div><h1>Ajustes e <em>leads.</em></h1><p>Configure o destino do atendimento e acompanhe tudo o que cada pessoa respondeu no diagnóstico.</p></div><button className="secondary-btn" onClick={() => setLocation("/")}><ArrowLeft size={15} /> Ver diagnóstico público</button></div>
         <div className="internal-stats"><div className="internal-stat"><Database size={17} /><span>Leads salvos</span><strong>{leads.data?.length ?? 0}</strong></div><div className="internal-stat"><MessageCircle size={17} /><span>WhatsApp configurado</span><strong>{settings.data?.whatsappNumber ? "Sim" : "Pendente"}</strong></div><div className="internal-stat"><Users size={17} /><span>Acesso atual</span><strong>Administrador</strong></div></div>
@@ -136,30 +136,30 @@ export default function Internal() {
                       </div>
 
                       {computedAnalysis && (
-                        <div className="p-4 rounded-xl bg-white border border-[#dfbfc5] mb-5 text-xs space-y-2">
+                        <div className="p-4 rounded-xl bg-white border border-[#cbd2db] mb-5 text-xs space-y-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <strong className="text-[#35191f] flex items-center gap-1.5 text-sm">
-                              <Sparkles size={15} className="text-[#8b3e4b]" />
+                            <strong className="text-[#1a293f] flex items-center gap-1.5 text-sm">
+                              <Sparkles size={15} className="text-[#896f3d]" />
                               Análise Gerada Conforme as Respostas ({computedAnalysis.globalIndex.toFixed(1)}/100)
                             </strong>
-                            <span className="px-2.5 py-0.5 rounded bg-[#f6e7e9] text-[#712e3a] font-bold">
+                            <span className="px-2.5 py-0.5 rounded bg-[#faf7f0] text-[#896f3d] border border-[#e2d5be] font-bold">
                               {computedAnalysis.globalBandLabel}
                             </span>
                           </div>
-                          <p className="text-[#29262a] font-semibold">{computedAnalysis.crossBalanceHeadline}</p>
-                          <p className="text-[#4e474c] leading-relaxed">{computedAnalysis.crossBalanceNarrative}</p>
+                          <p className="text-[#1a293f] font-semibold">{computedAnalysis.crossBalanceHeadline}</p>
+                          <p className="text-[#404751] leading-relaxed">{computedAnalysis.crossBalanceNarrative}</p>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-                            <div className="p-3 rounded-lg bg-[#faf6f7] border border-[#e8e0e1]">
-                              <strong className="text-[#712e3a] block mb-1">
+                            <div className="p-3 rounded-lg bg-[#f8f9fb] border border-[#dce1e7]">
+                              <strong className="text-[#1a293f] block mb-1">
                                 Pessoal ({computedAnalysis.pessoal.overallIndex.toFixed(1)}/100)
                               </strong>
-                              <p className="text-[#4e474c] leading-relaxed">{computedAnalysis.pessoal.narrative}</p>
+                              <p className="text-[#404751] leading-relaxed">{computedAnalysis.pessoal.narrative}</p>
                             </div>
-                            <div className="p-3 rounded-lg bg-[#faf6f7] border border-[#e8e0e1]">
-                              <strong className="text-[#712e3a] block mb-1">
+                            <div className="p-3 rounded-lg bg-[#f8f9fb] border border-[#dce1e7]">
+                              <strong className="text-[#1a293f] block mb-1">
                                 Profissional ({computedAnalysis.profissional.overallIndex.toFixed(1)}/100)
                               </strong>
-                              <p className="text-[#4e474c] leading-relaxed">{computedAnalysis.profissional.narrative}</p>
+                              <p className="text-[#404751] leading-relaxed">{computedAnalysis.profissional.narrative}</p>
                             </div>
                           </div>
                         </div>

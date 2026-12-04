@@ -31,11 +31,11 @@ export function ID360WheelChart({
   const rings = [25, 50, 75, 100];
 
   const isPessoal = category === "pessoal";
-  const primaryStroke = isPessoal ? "#712e3a" : "#35191f";
+  const primaryStroke = isPessoal ? "#1a293f" : "#404751";
   const primaryFill = isPessoal
-    ? "rgba(139, 62, 75, 0.22)"
-    : "rgba(53, 25, 31, 0.22)";
-  const accentDot = isPessoal ? "#8b3e4b" : "#712e3a";
+    ? "rgba(26, 41, 63, 0.20)"
+    : "rgba(137, 111, 61, 0.22)";
+  const accentDot = "#896f3d";
 
   // 8 axes starting from top (-90 deg) clockwise
   const getCoordinates = (index: number, value0to100: number) => {
@@ -62,35 +62,35 @@ export function ID360WheelChart({
       case "ponto_forte":
         return "bg-[#e8f4ee] text-[#1f5f3b] border-[#b7dfc9]";
       case "equilibrio":
-        return "bg-[#f3ecee] text-[#712e3a] border-[#dcc7cb]";
+        return "bg-[#eef1f5] text-[#1a293f] border-[#cbd2db]";
       case "em_desenvolvimento":
-        return "bg-[#fdf3e7] text-[#8a5311] border-[#edd0a8]";
+        return "bg-[#faf7f0] text-[#896f3d] border-[#e2d5be]";
       case "atencao_prioritaria":
         return "bg-[#fbe9eb] text-[#8c1d2e] border-[#eab8c0]";
     }
   };
 
   return (
-    <div className="id360-wheel-card bg-white border border-[#e3d9db] rounded-2xl p-5 md:p-6 shadow-xs print:shadow-none print:border-[#d5c8cb]">
-      <div className="flex flex-wrap items-start justify-between gap-3 pb-4 mb-4 border-b border-[#eee7e8]">
+    <div className="id360-wheel-card bg-white border border-[#dce1e7] rounded-2xl p-5 md:p-6 shadow-xs print:shadow-none print:border-[#cbd2db]">
+      <div className="flex flex-wrap items-start justify-between gap-3 pb-4 mb-4 border-b border-[#e6eaef]">
         <div>
-          <span className="inline-block text-[11px] font-bold uppercase tracking-widest text-[#712e3a] bg-[#f6eff0] border border-[#e3d2d5] px-2.5 py-0.5 rounded-md mb-1.5">
+          <span className="inline-block text-[11px] font-bold uppercase tracking-widest text-[#896f3d] bg-[#faf7f0] border border-[#e2d5be] px-2.5 py-0.5 rounded-md mb-1.5">
             {isPessoal ? "Escala ID360 · Etapa 1 (Pessoal)" : "Escala ID360 · Etapa 2 (Liderança)"}
           </span>
-          <h4 className="text-lg md:text-xl font-bold text-[#2b161a] leading-tight">
+          <h4 className="text-lg md:text-xl font-bold text-[#1a293f] leading-tight">
             {title}
           </h4>
-          <p className="text-xs md:text-sm text-[#6e5a5e] mt-0.5">{subtitle}</p>
+          <p className="text-xs md:text-sm text-[#404751] mt-0.5">{subtitle}</p>
         </div>
-        <div className="text-right bg-[#faf7f8] border border-[#e6dcde] rounded-xl px-3.5 py-2">
-          <div className="text-[11px] uppercase tracking-wider text-[#6e5a5e] font-semibold">
+        <div className="text-right bg-[#f8f9fb] border border-[#dce1e7] rounded-xl px-3.5 py-2">
+          <div className="text-[11px] uppercase tracking-wider text-[#404751] font-semibold">
             Índice Geral da Etapa
           </div>
-          <div className="text-xl md:text-2xl font-extrabold text-[#712e3a]">
+          <div className="text-xl md:text-2xl font-extrabold text-[#1a293f]">
             {overallFormattedIndex}
-            <span className="text-xs font-semibold text-[#6e5a5e]">/100</span>
+            <span className="text-xs font-semibold text-[#896f3d]">/100</span>
           </div>
-          <div className="text-[11px] font-medium text-[#4f393d]">
+          <div className="text-[11px] font-medium text-[#404751]">
             {overallBandLabel}
           </div>
         </div>
@@ -114,8 +114,9 @@ export function ID360WheelChart({
               <g key={ringVal}>
                 <polygon
                   points={pts}
-                  fill={ringVal === 100 ? "rgba(248, 244, 245, 0.45)" : "none"}
-                  stroke={ringVal === 50 ? "#cdb9bd" : "#e5dcde"}
+                  fill={ringVal === 100 ? "rgba(244, 246, 248, 0.55)" : "none"}
+                  stroke={ringVal === 50 ? "#896f3d" : "#dce1e7"}
+                  strokeOpacity={ringVal === 50 ? "0.55" : "1"}
                   strokeWidth={ringVal === 50 || ringVal === 100 ? "1.3" : "1"}
                   strokeDasharray={ringVal === 50 ? "4 3" : undefined}
                 />
@@ -124,7 +125,7 @@ export function ID360WheelChart({
                   y={cy - (ringVal / 100) * maxRadius + 11}
                   fontSize="10"
                   fontWeight="600"
-                  fill="#8c7579"
+                  fill="#404751"
                 >
                   {ringVal}
                 </text>
@@ -142,7 +143,7 @@ export function ID360WheelChart({
                 y1={cy}
                 x2={outer.x}
                 y2={outer.y}
-                stroke="#dfd3d6"
+                stroke="#cbd2db"
                 strokeWidth="1.2"
               />
             );
@@ -193,7 +194,7 @@ export function ID360WheelChart({
                   textAnchor={textAnchor}
                   fontSize="11"
                   fontWeight="700"
-                  fill="#2b161a"
+                  fill="#1a293f"
                 >
                   {d.code} · {d.name}
                 </text>
@@ -203,7 +204,7 @@ export function ID360WheelChart({
                   textAnchor={textAnchor}
                   fontSize="11.5"
                   fontWeight="800"
-                  fill={primaryStroke}
+                  fill="#896f3d"
                 >
                   {d.formattedIndex}/100
                   {d.hasDivergence ? " ⚖" : ""}
@@ -215,42 +216,42 @@ export function ID360WheelChart({
       </div>
 
       {/* Legend note */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6e5a5e] mt-1 mb-4 px-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#404751] mt-1 mb-4 px-1">
         <span>
-          Escala descritiva do método: <strong>0,0 a 100,0</strong> (conversão linear da média 1–5 após inversão dos itens reativos).
+          Escala descritiva do método: <strong className="text-[#1a293f]">0,0 a 100,0</strong> (conversão linear da média 1–5 após inversão dos itens reativos).
         </span>
         <span>
-          <strong>⚖</strong> Indica dimensão com respostas internas divergentes entre itens diretos e invertidos.
+          <strong className="text-[#896f3d]">⚖</strong> Indica dimensão com respostas internas divergentes entre itens diretos e invertidos.
         </span>
       </div>
 
       {/* Accessible Companion Table for Mobile & PDF */}
       {showTable && (
-        <div className="overflow-x-auto border border-[#e5dcde] rounded-xl">
+        <div className="overflow-x-auto border border-[#dce1e7] rounded-xl">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-[#f7f2f3] text-[#35191f] border-b border-[#e5dcde]">
-                <th className="py-2 px-2.5 font-bold">Eixo</th>
-                <th className="py-2 px-2.5 font-bold">Dimensão</th>
-                <th className="py-2 px-2.5 font-bold text-right">Média</th>
-                <th className="py-2 px-2.5 font-bold text-right">Índice (0–100)</th>
+              <tr className="bg-[#1a293f] text-white border-b border-[#1a293f]">
+                <th className="py-2.5 px-2.5 font-bold">Eixo</th>
+                <th className="py-2.5 px-2.5 font-bold">Dimensão</th>
+                <th className="py-2.5 px-2.5 font-bold text-right">Média</th>
+                <th className="py-2.5 px-2.5 font-bold text-right">Índice (0–100)</th>
                 {!compact && (
-                  <th className="py-2 px-2.5 font-bold text-right">Diretos / Invert.</th>
+                  <th className="py-2.5 px-2.5 font-bold text-right">Diretos / Invert.</th>
                 )}
-                <th className="py-2 px-2.5 font-bold">Faixa Descritiva</th>
+                <th className="py-2.5 px-2.5 font-bold">Faixa Descritiva</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#eee7e8]">
+            <tbody className="divide-y divide-[#e6eaef]">
               {dimensions.map((d) => (
-                <tr key={d.code} className="hover:bg-[#fcfafa]">
-                  <td className="py-2 px-2.5 font-mono font-bold text-[#712e3a]">
+                <tr key={d.code} className="hover:bg-[#f8f9fb]">
+                  <td className="py-2 px-2.5 font-mono font-bold text-[#896f3d]">
                     {d.code}
                   </td>
-                  <td className="py-2 px-2.5 font-semibold text-[#2b161a]">
+                  <td className="py-2 px-2.5 font-semibold text-[#1a293f]">
                     {d.name}
                     {d.hasDivergence && (
                       <span
-                        className="ml-1.5 inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#fdf3e7] text-[#8a5311] border border-[#edd0a8]"
+                        className="ml-1.5 inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#faf7f0] text-[#896f3d] border border-[#e2d5be]"
                         title="Dimensão com divergência interna entre afirmações"
                       >
                         Divergência interna
@@ -262,14 +263,14 @@ export function ID360WheelChart({
                       </span>
                     )}
                   </td>
-                  <td className="py-2 px-2.5 text-right font-medium text-[#4f393d]">
+                  <td className="py-2 px-2.5 text-right font-medium text-[#404751]">
                     {formatPtBrNumber(d.mean, 2)}
                   </td>
-                  <td className="py-2 px-2.5 text-right font-extrabold text-[#2b161a]">
+                  <td className="py-2 px-2.5 text-right font-extrabold text-[#1a293f]">
                     {d.formattedIndex}
                   </td>
                   {!compact && (
-                    <td className="py-2 px-2.5 text-right text-xs text-[#6e5a5e]">
+                    <td className="py-2 px-2.5 text-right text-xs text-[#404751]">
                       {formatPtBrNumber(d.affirmativeMean, 1)} / {formatPtBrNumber(d.reactiveMean, 1)}
                     </td>
                   )}
