@@ -1,10 +1,13 @@
 import crypto from "node:crypto";
 import { COOKIE_NAME, ONE_YEAR_MS } from "../shared/const";
 import { COOKIE_NAMES } from "../shared/domains";
+import { BONUS_BOOK_CATALOG, CURRENT_TERMS_LGPD_VERSION } from "../shared/legal";
 import { TRPCError } from "@trpc/server";
 import { parse as parseCookieHeader } from "cookie";
 import type { Request, Response } from "express";
 import { z } from "zod";
+import { processAbandonedDiagnosticReminders } from "./abandonedCron";
+import { createFiveMinuteBonusDownloadUrl, storeBonusPdf } from "./bonusStorage";
 import {
   createBuyerAccess,
   getAdminOverviewStats,
@@ -13,6 +16,7 @@ import {
   getBuyerAccessesByEmail,
   insertLead,
   insertSecurityAuditLog,
+  listBonusAssetsMetadata,
   listBuyerAccesses,
   listEmailLogs,
   listLeads,
@@ -153,6 +157,8 @@ function sanitizeBuyerForClient(record: NonNullable<Awaited<ReturnType<typeof ge
     resetCount: record.resetCount,
     boundIp: record.boundIp,
     boundAt: record.boundAt,
+    termsAcceptedVersion: record.termsAcceptedVersion,
+    termsAcceptedAt: record.termsAcceptedAt,
   };
 }
 
@@ -224,6 +230,13 @@ export const appRouter = router({
         hotmartCheckoutUrl: settings.hotmartCheckoutUrl,
         primaryDomain: settings.primaryDomain,
         rootDomain: settings.rootDomain,
+        upsellEnabled: Boolean(settings.upsellEnabled),
+        upsellTitle: settings.upsellTitle,
+        upsellDescription: settings.upsellDescription,
+        upsellButtonText: settings.upsellButtonText,
+        upsellUrl: settings.upsellUrl,
+        metaPixelId: settings.metaPixelId,
+        gtmId: settings.gtmId,
       };
     }),
     get: publicProcedure.query(async () => {
@@ -234,6 +247,13 @@ export const appRouter = router({
         hotmartCheckoutUrl: settings.hotmartCheckoutUrl,
         primaryDomain: settings.primaryDomain,
         rootDomain: settings.rootDomain,
+        upsellEnabled: Boolean(settings.upsellEnabled),
+        upsellTitle: settings.upsellTitle,
+        upsellDescription: settings.upsellDescription,
+        upsellButtonText: settings.upsellButtonText,
+        upsellUrl: settings.upsellUrl,
+        metaPixelId: settings.metaPixelId,
+        gtmId: settings.gtmId,
       };
     }),
     getAdmin: adminProcedure.query(() => getAppSettings()),
@@ -242,6 +262,7 @@ export const appRouter = router({
         z.object({
           whatsappNumber: z.string().max(32).optional(),
           supportEmail: z.string().email().max(320).optional(),
+          purchaseSenderEmail: z.string().max(320).optional(),
           welcomeSenderEmail: z.string().max(320).optional(),
           accessSenderEmail: z.string().max(320).optional(),
           supportSenderEmail: z.string().max(320).optional(),
@@ -249,6 +270,14 @@ export const appRouter = router({
           hotmartCheckoutUrl: z.string().url().optional(),
           primaryDomain: z.string().url().optional(),
           rootDomain: z.string().url().optional(),
+          upsellEnabled: z.number().int().min(0).max(1).optional(),
+          upsellTitle: z.string().max(240).optional(),
+          upsellDescription: z.string().max(2000).optional(),
+          upsellButtonText: z.string().max(120).optional(),
+          upsellUrl: z.string().max(1000).optional(),
+          metaPixelId: z.string().max(64).optional(),
+          metaCapiToken: z.string().max(1000).optional(),
+          gtmId: z.string().max(64).optional(),
         })
       )
       .mutation(({ input }) => updateAppSettings(input)),
@@ -419,6 +448,113 @@ export const appRouter = router({
       return sanitizeBuyerForClient(record);
     }),
 
+    acceptTermsAndStart: publicProcedure
+      .input(
+        z.object({
+          termsVersion: z.string().min(2).max(32).default(CURRENT_TERMS_LGPD_VERSION),
+          participantName: z.string().min(2).max(160),
+          whatsapp: z.string().max(40).optional(),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const { record, currentIp, currentDeviceHash, currentUserAgent } =
+          await resolveBoundBuyerSession(ctx.req, ctx.res);
+
+        if (record.accessStatus === "COMPLETED") {
+          return sanitizeBuyerForClient(record);
+        }
+
+        const now = new Date();
+        const updated = await updateBuyerAccessById(record.id, {
+          buyerName: input.participantName.trim(),
+          buyerPhone: input.whatsapp?.trim() || record.buyerPhone,
+          accessStatus: "IN_PROGRESS",
+          currentPhase: record.currentPhase === "0" ? "1" : record.currentPhase,
+          termsAcceptedVersion: input.termsVersion,
+          termsAcceptedAt: record.termsAcceptedAt ?? now,
+          termsAcceptedIp: record.termsAcceptedIp ?? currentIp,
+          termsAcceptedUserAgent: record.termsAcceptedUserAgent ?? currentUserAgent,
+          lastAccessIp: currentIp,
+          lastAccessAt: now,
+        });
+
+        await insertSecurityAuditLog({
+          buyerAccessId: record.id,
+          emailAttempted: record.buyerEmail,
+          eventType: "LGPD_TERMS_ACCEPTED",
+          severity: "INFO",
+          ipAddress: currentIp,
+          expectedIp: record.boundIp,
+          userAgent: currentUserAgent,
+          deviceHash: currentDeviceHash,
+          expectedDeviceHash: record.boundDeviceHash,
+          detailsJson: JSON.stringify({
+            termsVersion: input.termsVersion,
+            acceptedAt: (updated.termsAcceptedAt ?? now).toISOString(),
+          }),
+        });
+
+        return sanitizeBuyerForClient(updated);
+      }),
+
+    listBonusBooks: publicProcedure.query(async ({ ctx }) => {
+      const { record } = await resolveBoundBuyerSession(ctx.req, ctx.res);
+      const uploaded = await listBonusAssetsMetadata();
+      const map = new Map(uploaded.map((u) => [u.slug, u]));
+      const unlocked = record.accessStatus === "COMPLETED";
+
+      return BONUS_BOOK_CATALOG.map((item) => {
+        const asset = map.get(item.slug);
+        return {
+          ...item,
+          unlocked,
+          available: Boolean(asset),
+          fileName: asset?.fileName ?? null,
+          sizeBytes: asset?.sizeBytes ?? null,
+          updatedAt: asset?.updatedAt ?? null,
+        };
+      });
+    }),
+
+    getBonusDownloadUrl: publicProcedure
+      .input(z.object({ slug: z.enum(["curando-almas-feridas", "escada-invisivel"]) }))
+      .mutation(async ({ ctx, input }) => {
+        const { record, currentIp, currentDeviceHash, currentUserAgent } =
+          await resolveBoundBuyerSession(ctx.req, ctx.res);
+
+        if (record.accessStatus !== "COMPLETED") {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message:
+              "Conclua as 128 afirmações do Diagnóstico ID360 para liberar o download dos livros bônus.",
+          });
+        }
+
+        const signed = await createFiveMinuteBonusDownloadUrl({
+          slug: input.slug,
+          buyerAccessId: record.id,
+          boundIp: record.boundIp || currentIp,
+        });
+
+        await insertSecurityAuditLog({
+          buyerAccessId: record.id,
+          emailAttempted: record.buyerEmail,
+          eventType: "BONUS_DOWNLOAD_ISSUED",
+          severity: "INFO",
+          ipAddress: currentIp,
+          expectedIp: record.boundIp,
+          userAgent: currentUserAgent,
+          deviceHash: currentDeviceHash,
+          expectedDeviceHash: record.boundDeviceHash,
+          detailsJson: JSON.stringify({
+            slug: input.slug,
+            expiresInSeconds: signed.expiresInSeconds,
+          }),
+        });
+
+        return signed;
+      }),
+
     saveProgress: publicProcedure
       .input(
         z.object({
@@ -501,6 +637,14 @@ export const appRouter = router({
           completedAt: new Date(),
           lastAccessIp: currentIp,
           lastAccessAt: new Date(),
+          ...(record.termsAcceptedAt
+            ? {}
+            : {
+                termsAcceptedVersion: CURRENT_TERMS_LGPD_VERSION,
+                termsAcceptedAt: new Date(),
+                termsAcceptedIp: currentIp,
+                termsAcceptedUserAgent: currentUserAgent,
+              }),
         });
 
         const maturity =
@@ -625,6 +769,10 @@ export const appRouter = router({
         resetRequestReason: r.resetRequestReason,
         resetCount: r.resetCount,
         lastResetByAdminAt: r.lastResetByAdminAt,
+        termsAcceptedVersion: r.termsAcceptedVersion,
+        termsAcceptedAt: r.termsAcceptedAt,
+        abandonedReminder24hSentAt: r.abandonedReminder24hSentAt,
+        abandonedReminder48hSentAt: r.abandonedReminder48hSentAt,
         createdAt: r.createdAt,
       }));
     }),
@@ -847,6 +995,87 @@ export const appRouter = router({
 
     listSecurityLogs: adminProcedure.query(() => listSecurityAuditLogs()),
     listEmailLogs: adminProcedure.query(() => listEmailLogs()),
+
+    listBonusBooks: adminProcedure.query(async () => {
+      const uploaded = await listBonusAssetsMetadata();
+      const map = new Map(uploaded.map((u) => [u.slug, u]));
+      return BONUS_BOOK_CATALOG.map((item) => {
+        const asset = map.get(item.slug);
+        return {
+          ...item,
+          available: Boolean(asset),
+          fileName: asset?.fileName ?? null,
+          sizeBytes: asset?.sizeBytes ?? null,
+          storageProvider: asset?.storageProvider ?? null,
+          updatedAt: asset?.updatedAt ?? null,
+        };
+      });
+    }),
+
+    uploadBonusBook: adminProcedure
+      .input(
+        z.object({
+          slug: z.enum(["curando-almas-feridas", "escada-invisivel"]),
+          fileName: z.string().min(3).max(200),
+          base64Data: z.string().min(20),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const cleanBase64 = input.base64Data.replace(
+          /^data:application\/pdf;base64,/,
+          ""
+        );
+        const pdfBuffer = Buffer.from(cleanBase64, "base64");
+        if (pdfBuffer.length < 5 || pdfBuffer.subarray(0, 5).toString("utf8") !== "%PDF-") {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "O arquivo enviado não é um PDF válido (%PDF-).",
+          });
+        }
+        if (pdfBuffer.length > 25 * 1024 * 1024) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Tamanho máximo permitido por livro PDF é de 25 MB.",
+          });
+        }
+
+        const saved = await storeBonusPdf({
+          slug: input.slug,
+          fileName: input.fileName,
+          pdfBuffer,
+        });
+
+        await insertSecurityAuditLog({
+          buyerAccessId: null,
+          emailAttempted: ctx.user.email || "admin",
+          eventType: "BONUS_PDF_UPLOADED",
+          severity: "INFO",
+          ipAddress: extractClientIp(ctx.req),
+          userAgent: extractUserAgent(ctx.req),
+          detailsJson: JSON.stringify({
+            slug: input.slug,
+            fileName: saved.fileName,
+            sizeBytes: saved.sizeBytes,
+            provider: saved.storageProvider,
+          }),
+        });
+
+        return saved;
+      }),
+
+    runAbandonedRecovery: adminProcedure.mutation(async ({ ctx }) => {
+      const result = await processAbandonedDiagnosticReminders();
+      await insertSecurityAuditLog({
+        buyerAccessId: null,
+        emailAttempted: ctx.user.email || "admin",
+        eventType: "ABANDONED_RECOVERY_MANUAL_RUN",
+        severity: "INFO",
+        ipAddress: extractClientIp(ctx.req),
+        userAgent: extractUserAgent(ctx.req),
+        detailsJson: JSON.stringify(result),
+      });
+      return result;
+    }),
 
     sendTestEmail: adminProcedure
       .input(z.object({ toEmail: z.string().email() }))

@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   Check,
   CheckCircle2,
   Download,
+  FileText,
   HelpCircle,
   Lightbulb,
   Lock,
@@ -14,11 +16,17 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
+import {
+  CURRENT_TERMS_LGPD_VERSION,
+  LGPD_PRIVACY_POLICY_FULL_TEXT,
+  TERMS_OF_USE_FULL_TEXT,
+} from "@shared/legal";
 import { BANK, calculateScores } from "@/data/id360Data";
 import { analyzeCategory, analyzeFull360 } from "@/data/id360Analysis";
 import {
@@ -130,6 +138,7 @@ export default function DiagnosticPortal({ buyer }: { buyer: BuyerSessionData })
   );
   const [showResetModal, setShowResetModal] = useState(false);
   const [resetReason, setResetReason] = useState("");
+  const [legalModal, setLegalModal] = useState<"terms" | "lgpd" | null>(null);
   const lastSavedRef = useRef<string>("");
 
   useEffect(() => {
@@ -144,6 +153,32 @@ export default function DiagnosticPortal({ buyer }: { buyer: BuyerSessionData })
 
   const settingsQuery = trpc.settings.getPublic.useQuery(undefined, { retry: false });
   const supportEmail = settingsQuery.data?.supportEmail || "suporte@patrickteixeira.com";
+
+  const bonusBooksQuery = trpc.buyer.listBonusBooks.useQuery(undefined, {
+    enabled: isCompletedLocked,
+    retry: false,
+  });
+
+  const acceptTermsMutation = trpc.buyer.acceptTermsAndStart.useMutation({
+    onSuccess: (updatedBuyer) => {
+      utils.buyer.me.setData(undefined, updatedBuyer);
+      setPhase(1);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    onError: (err) => {
+      toast.error(err.message || "Não foi possível registrar o aceite dos termos.");
+    },
+  });
+
+  const downloadBonusMutation = trpc.buyer.getBonusDownloadUrl.useMutation({
+    onSuccess: (res) => {
+      window.open(res.url, "_blank", "noopener,noreferrer");
+      toast.success("Link exclusivo liberado (válido por 5 minutos para o seu IP).");
+    },
+    onError: (err) => {
+      toast.error(err.message || "Não foi possível liberar o download deste livro.");
+    },
+  });
 
   const saveProgressMutation = trpc.buyer.saveProgress.useMutation({
     onError: (err) => {
@@ -268,11 +303,14 @@ export default function DiagnosticPortal({ buyer }: { buyer: BuyerSessionData })
       return;
     }
     if (!data.consent) {
-      toast.error("Por favor, confirme a concordância para iniciar a avaliação.");
+      toast.error("Por favor, confirme a concordância com os Termos de Uso e LGPD para iniciar.");
       return;
     }
-    setPhase(1);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    acceptTermsMutation.mutate({
+      termsVersion: CURRENT_TERMS_LGPD_VERSION,
+      participantName: data.participant.trim(),
+      whatsapp: data.whatsapp.trim() || undefined,
+    });
   };
 
   const handleAnswer = (
@@ -589,7 +627,29 @@ export default function DiagnosticPortal({ buyer }: { buyer: BuyerSessionData })
                     className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#cbd2db] accent-[#1a293f]"
                   />
                   <span className="leading-relaxed">
-                    Confirmo que responderei com base na minha vivência real e estou ciente de que, após a finalização completa, o diagnóstico é travado e eventuais reinícios são solicitados ao suporte.
+                    Li e aceito os{" "}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setLegalModal("terms");
+                      }}
+                      className="text-[#896f3d] font-bold underline bg-transparent cursor-pointer"
+                    >
+                      Termos de Uso
+                    </button>{" "}
+                    e a{" "}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setLegalModal("lgpd");
+                      }}
+                      className="text-[#896f3d] font-bold underline bg-transparent cursor-pointer"
+                    >
+                      Política de Privacidade (LGPD · {CURRENT_TERMS_LGPD_VERSION})
+                    </button>
+                    , confirmando que responderei com base na minha vivência real e ciente da trava pós-conclusão.
                   </span>
                 </label>
               </div>
@@ -598,15 +658,61 @@ export default function DiagnosticPortal({ buyer }: { buyer: BuyerSessionData })
                 <button
                   className="primary-btn large w-full"
                   onClick={handleStart}
-                  disabled={!data.consent || !data.participant.trim()}
+                  disabled={!data.consent || !data.participant.trim() || acceptTermsMutation.isPending}
                 >
-                  <span>Começar avaliação pessoal (Etapa 1 de 2)</span>
+                  <span>
+                    {acceptTermsMutation.isPending
+                      ? "Registrando aceite seguro..."
+                      : "Aceitar Termos e Começar Etapa 1 de 2"}
+                  </span>
                   <ArrowRight size={18} />
                 </button>
               </div>
             </div>
           </div>
         </section>
+
+        {legalModal && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          >
+            <div className="bg-white border border-[#dce1e7] rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4">
+              <div className="flex items-center justify-between border-b border-[#e6eaef] pb-3">
+                <div className="flex items-center gap-2">
+                  <FileText size={18} className="text-[#896f3d]" />
+                  <h3 className="text-base font-extrabold text-[#1a293f] m-0">
+                    {legalModal === "terms"
+                      ? `Termos de Uso (${CURRENT_TERMS_LGPD_VERSION})`
+                      : `Política de Privacidade & LGPD (${CURRENT_TERMS_LGPD_VERSION})`}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLegalModal(null)}
+                  className="p-1 text-[#404751] hover:text-[#1a293f] cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <pre className="whitespace-pre-wrap font-sans text-xs text-[#404751] leading-relaxed max-h-[55vh] overflow-y-auto bg-[#f8f9fb] border border-[#e6eaef] rounded-xl p-4 m-0">
+                {legalModal === "terms"
+                  ? TERMS_OF_USE_FULL_TEXT
+                  : LGPD_PRIVACY_POLICY_FULL_TEXT}
+              </pre>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLegalModal(null)}
+                  className="primary-btn"
+                >
+                  Fechar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <footer className="landing-footer">
           <span>MÉTODO ID360 · Diagnóstico Exclusivo</span>
@@ -877,10 +983,44 @@ export default function DiagnosticPortal({ buyer }: { buyer: BuyerSessionData })
     ? new Date(buyer.completedAt).toLocaleDateString("pt-BR")
     : new Date().toLocaleDateString("pt-BR");
 
+  const worstPersonal = [...personalEditorialReport.dimensions].sort(
+    (a, b) => a.index - b.index
+  )[0];
+  const worstProf = [...fullEditorialReport.profissional.dimensions].sort(
+    (a, b) => a.index - b.index
+  )[0];
+
+  const upsellTargetUrl = (() => {
+    const baseUrl = settingsQuery.data?.upsellUrl?.trim();
+    if (baseUrl) return baseUrl;
+    if (destinationNumber) {
+      const msg = `Olá Patrick! Concluí meu Diagnóstico ID360 (Índice Global: ${fullEditorialReport.globalIndex.toFixed(1)}/100). Meus principais gargalos apontados foram ${worstPersonal?.name} (${worstPersonal?.formattedIndex}/100) no pessoal e ${worstProf?.name} (${worstProf?.formattedIndex}/100) na liderança. Quero aplicar para a Devolutiva / Mentoria Individual.`;
+      return `https://wa.me/${destinationNumber}?text=${encodeURIComponent(msg)}`;
+    }
+    return `mailto:${supportEmail}?subject=${encodeURIComponent("Aplicação Devolutiva Executiva ID360")}`;
+  })();
+
+  const watermarkIdentity = `${data.participant || buyer.buyerName} · ${buyer.buyerEmail} · IP ${buyer.boundIp || "autorizado"} · ID #${buyer.id}`;
+
   return (
     <main className="app-shell result-shell">
       <div className="ambient ambient-one" />
       <div className="ambient ambient-two" />
+
+      {/* Anti-piracy PDF print watermark (hidden on screen, visible in print/PDF) */}
+      <div className="print-watermark-overlay" aria-hidden="true">
+        <div>
+          {watermarkIdentity}
+          <br />
+          DOCUMENTO CONFIDENCIAL · MÉTODO ID360 · USO INDIVIDUAL
+          <br />
+          {watermarkIdentity}
+        </div>
+      </div>
+      <div className="print-watermark-footer" aria-hidden="true">
+        <span>MÉTODO ID360 · Licenciado exclusivamente para {watermarkIdentity}</span>
+        <span>Compartilhamento proibido</span>
+      </div>
 
       <header className="topbar result-topbar no-print">
         <BrandHeaderLogo />
@@ -963,6 +1103,128 @@ export default function DiagnosticPortal({ buyer }: { buyer: BuyerSessionData })
           fullReport={fullEditorialReport}
           onExportJSON={handleExportJSON}
         />
+
+        {/* Private Bonus Books Vault (5-minute IP-bound signed links) */}
+        <section className="no-print mt-8 bg-white border border-[#dce1e7] rounded-2xl p-6 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e6eaef] pb-3">
+            <div>
+              <span className="section-kicker">
+                <BookOpen size={13} /> BÔNUS INCLUSOS · ÁREA EXCLUSIVA
+              </span>
+              <h3 className="text-lg font-extrabold text-[#1a293f] m-0 mt-0.5">
+                Seus 2 Livros Digitais Bônus
+              </h3>
+            </div>
+            <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-md bg-[#faf7f0] text-[#896f3d] border border-[#e2d5be]">
+              Links protegidos · expiram em 5 min · vinculados ao seu IP
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {(bonusBooksQuery.data || []).map((book) => (
+              <div
+                key={book.slug}
+                className="flex gap-4 items-center p-4 rounded-xl bg-[#f8f9fb] border border-[#dce1e7]"
+              >
+                <img
+                  src={book.coverUrl}
+                  alt={book.title}
+                  className="w-20 h-24 object-cover rounded-lg border border-[#896f3d] shrink-0"
+                />
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="text-[10px] font-mono font-bold uppercase text-[#896f3d]">
+                    {book.subtitle}
+                  </div>
+                  <h4 className="text-sm font-extrabold text-[#1a293f] m-0">
+                    {book.title}
+                  </h4>
+                  <p className="text-xs text-[#404751] m-0 leading-relaxed line-clamp-2">
+                    {book.description}
+                  </p>
+                  {book.available ? (
+                    <button
+                      type="button"
+                      disabled={downloadBonusMutation.isPending}
+                      onClick={() =>
+                        downloadBonusMutation.mutate({ slug: book.slug })
+                      }
+                      className="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1a293f] hover:bg-[#896f3d] text-white text-xs font-bold cursor-pointer transition"
+                    >
+                      <Download size={13} />
+                      <span>Baixar PDF Exclusivo</span>
+                    </button>
+                  ) : (
+                    <span className="inline-block text-[11px] text-[#646d7a] italic">
+                      PDF em atualização pela equipe · solicite em {supportEmail}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Dynamic High-Ticket Upsell / Mentorship CTA based on lowest 360° dimensions */}
+        {settingsQuery.data?.upsellEnabled !== false && (
+          <section className="no-print mt-6 bg-[#1a293f] text-white border-2 border-[#896f3d] rounded-2xl p-6 sm:p-7 shadow-xl space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[#d4b475]">
+                <TrendingUp size={14} /> PRÓXIMO NÍVEL PERSONALIZADO · ROTA DE DESTRAVAMENTO
+              </span>
+              <span className="text-[11px] font-mono text-zinc-300">
+                Índice Global: {fullEditorialReport.globalIndex.toFixed(1)}/100
+              </span>
+            </div>
+
+            <h3 className="text-xl sm:text-2xl font-extrabold text-white m-0">
+              {settingsQuery.data?.upsellTitle ||
+                "Mentoria & Devolutiva Executiva Individual com Patrick Teixeira"}
+            </h3>
+
+            <p className="text-xs sm:text-sm text-zinc-200 leading-relaxed m-0">
+              {settingsQuery.data?.upsellDescription ||
+                "Transforme o seu diagnóstico em execução acompanhada: destrave seus pontos de atrito pessoal e escale sua liderança nos próximos 90 dias."}
+            </p>
+
+            {worstPersonal && worstProf && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div className="bg-[#101a29] border border-[#404751] rounded-xl p-3.5 text-xs">
+                  <span className="text-[#d4b475] font-mono font-bold uppercase text-[10px] block mb-1">
+                    Maior Alavanca Pessoal Detectada
+                  </span>
+                  <strong className="text-white block text-sm">
+                    {worstPersonal.name} ({worstPersonal.formattedIndex}/100)
+                  </strong>
+                  <span className="text-zinc-300">{worstPersonal.bandLabel}</span>
+                </div>
+                <div className="bg-[#101a29] border border-[#404751] rounded-xl p-3.5 text-xs">
+                  <span className="text-[#d4b475] font-mono font-bold uppercase text-[10px] block mb-1">
+                    Maior Alavanca de Liderança Detectada
+                  </span>
+                  <strong className="text-white block text-sm">
+                    {worstProf.name} ({worstProf.formattedIndex}/100)
+                  </strong>
+                  <span className="text-zinc-300">{worstProf.bandLabel}</span>
+                </div>
+              </div>
+            )}
+
+            <div className="pt-1">
+              <a
+                href={upsellTargetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#896f3d] hover:bg-[#9e8147] text-white font-bold text-xs sm:text-sm transition shadow-lg"
+              >
+                <span>
+                  {settingsQuery.data?.upsellButtonText ||
+                    "APLICAR PARA DEVOLUTIVA INDIVIDUAL"}
+                </span>
+                <ArrowRight size={16} />
+              </a>
+            </div>
+          </section>
+        )}
 
         <footer className="landing-footer result-footer no-print mt-8">
           <span>MÉTODO ID360 · Identidade · Desenvolvimento · Visão 360°</span>

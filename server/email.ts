@@ -3,9 +3,12 @@ import { getAppSettings, insertEmailLog } from "./db";
 import { ENV } from "./_core/env";
 
 export type EmailTemplateType =
+  | "PURCHASE_CONFIRMATION"
   | "WELCOME_ONBOARDING"
   | "ACCESS_CREDENTIALS"
   | "DIAGNOSTIC_COMPLETED"
+  | "ABANDONED_REMINDER_24H"
+  | "ABANDONED_REMINDER_48H"
   | "RESET_REQUEST_BUYER_ACK"
   | "RESET_REQUEST_SUPPORT_ALERT"
   | "DIAGNOSTIC_RESET_APPROVED"
@@ -408,6 +411,103 @@ export async function sendSecurityBlockedAlertEmail(params: {
   });
 }
 
+export async function sendPurchaseConfirmationEmail(params: {
+  buyerAccessId: number;
+  buyerName: string;
+  buyerEmail: string;
+  transactionId: string;
+  productName: string;
+}) {
+  const settings = await getAppSettings();
+  const accessUrl = `${settings.primaryDomain.replace(/\/$/, "")}/acesso`;
+  const html = wrapExecutiveLayout({
+    kicker: "CONFIRMAÇÃO DE COMPRA · COMPROVANTE ID360",
+    title: `Pedido confirmado — ${params.productName}`,
+    supportEmail: settings.supportEmail,
+    rootDomain: settings.rootDomain,
+    bodyHtml: `
+      <p style="margin-top:0;">Olá, <strong>${escapeHtml(params.buyerName)}</strong>. Confirmamos o pagamento do seu acesso ao <strong>Método ID360</strong> pela Hotmart.</p>
+      <div style="background:#f8f9fb;border:1px solid #dce1e7;border-radius:12px;padding:18px 20px;margin:18px 0;font-size:14px;">
+        <div style="font-size:11px;font-weight:800;color:#896f3d;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Resumo da Aquisição</div>
+        <p style="margin:4px 0;"><strong>Produto:</strong> ${escapeHtml(params.productName)}</p>
+        <p style="margin:4px 0;"><strong>Transação Hotmart:</strong> <code>${escapeHtml(params.transactionId)}</code></p>
+        <p style="margin:4px 0;"><strong>Titular:</strong> ${escapeHtml(params.buyerEmail)}</p>
+        <p style="margin:4px 0;"><strong>Garantia Incondicional:</strong> 7 dias corridos</p>
+      </div>
+      <p><strong>O que está incluso na sua licença:</strong></p>
+      <ul style="padding-left:18px;font-size:14px;">
+        <li>Auditoria completa com 128 vetores (64 pessoais + 64 executivos)</li>
+        <li>3 Cadernos Analíticos e Roteiro Tático 30-60-90 dias em PDF</li>
+        <li>2 Livros Digitais Bônus liberados na área exclusiva após concluir o diagnóstico</li>
+      </ul>
+      <p style="margin-bottom:0;">Sua senha exclusiva e seu e-mail de boas-vindas são enviados separadamente para sua caixa de entrada. Portal de acesso: <a href="${escapeHtml(accessUrl)}" style="color:#896f3d;font-weight:700;">${escapeHtml(accessUrl)}</a>.</p>
+    `,
+  });
+
+  return dispatchEmail({
+    buyerAccessId: params.buyerAccessId,
+    to: params.buyerEmail,
+    from: settings.purchaseSenderEmail,
+    replyTo: settings.supportEmail,
+    templateType: "PURCHASE_CONFIRMATION",
+    subject: `Comprovante de Compra ID360 — Pedido ${params.transactionId}`,
+    html,
+  });
+}
+
+export async function sendAbandonedDiagnosticReminderEmail(params: {
+  buyerAccessId: number;
+  buyerName: string;
+  buyerEmail: string;
+  stage: "24h" | "48h";
+  answeredCount: number;
+}) {
+  const settings = await getAppSettings();
+  const accessUrl = `${settings.primaryDomain.replace(/\/$/, "")}/acesso`;
+  const templateType =
+    params.stage === "48h" ? "ABANDONED_REMINDER_48H" : "ABANDONED_REMINDER_24H";
+
+  const progressText =
+    params.answeredCount > 0
+      ? `Você já respondeu <strong>${params.answeredCount} de 128 afirmações</strong> e seu progresso está salvo com segurança.`
+      : `Seu acesso exclusivo já está liberado e aguardando seu primeiro logon para mapear os 128 vetores.`;
+
+  const html = wrapExecutiveLayout({
+    kicker:
+      params.stage === "48h"
+        ? "LEMBRETE FINAL · MÉTODO ID360"
+        : "SUA AUDITORIA ID360 ESTÁ SALVA",
+    title:
+      params.stage === "48h"
+        ? `${params.buyerName}, falta pouco para liberar seu Dossiê 360° e seus 2 Bônus`
+        : `Continue de onde parou no Diagnóstico ID360, ${params.buyerName}`,
+    supportEmail: settings.supportEmail,
+    rootDomain: settings.rootDomain,
+    bodyHtml: `
+      <p style="margin-top:0;">Olá, <strong>${escapeHtml(params.buyerName)}</strong>.</p>
+      <p>${progressText}</p>
+      <p>Assim que finalizar as duas etapas (pessoal e liderança), o sistema libera na hora seus <strong>3 Cadernos em PDF</strong>, seu plano de ação <strong>30-60-90 dias</strong> e os downloads exclusivos dos livros digitais <em>Curando Almas Feridas</em> e <em>A Escada Invisível</em>.</p>
+      <div style="text-align:center;margin:24px 0;">
+        <a href="${escapeHtml(accessUrl)}" style="display:inline-block;background:#896f3d;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:14px 28px;border-radius:10px;">RETOMAR MEU DIAGNÓSTICO AGORA →</a>
+      </div>
+      <p style="margin-bottom:0;font-size:13px;color:#646d7a;">Lembre-se de acessar a partir do mesmo IP e dispositivo vinculados à sua licença. Precisa de ajuda? Fale com <a href="mailto:${escapeHtml(settings.supportEmail)}" style="color:#896f3d;font-weight:700;">${escapeHtml(settings.supportEmail)}</a>.</p>
+    `,
+  });
+
+  return dispatchEmail({
+    buyerAccessId: params.buyerAccessId,
+    to: params.buyerEmail,
+    from: settings.welcomeSenderEmail,
+    replyTo: settings.supportEmail,
+    templateType,
+    subject:
+      params.stage === "48h"
+        ? "Não deixe seu Dossiê ID360 e seus 2 bônus parados — Retome agora"
+        : "Seu progresso no Diagnóstico ID360 está salvo — Conclua em minutos",
+    html,
+  });
+}
+
 export async function sendAdminTestEmail(toEmail: string) {
   const settings = await getAppSettings();
   const html = wrapExecutiveLayout({
@@ -418,6 +518,7 @@ export async function sendAdminTestEmail(toEmail: string) {
     bodyHtml: `
       <p style="margin-top:0;">Este é um disparo de teste realizado pelo Painel Administrativo do <strong>Método ID360</strong>.</p>
       <ul>
+        <li><strong>Remetente Compra/Comercial:</strong> ${escapeHtml(settings.purchaseSenderEmail)}</li>
         <li><strong>Remetente Boas-vindas:</strong> ${escapeHtml(settings.welcomeSenderEmail)}</li>
         <li><strong>Remetente Credenciais:</strong> ${escapeHtml(settings.accessSenderEmail)}</li>
         <li><strong>Remetente Suporte:</strong> ${escapeHtml(settings.supportSenderEmail)}</li>

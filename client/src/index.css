@@ -410,11 +410,17 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
   .settings-form input, .settings-form .primary-btn { width: 100%; }
 }
 
+/* Anti-piracy PDF print watermark (hidden on screen, visible on print/PDF) */
+.print-watermark-overlay,
+.print-watermark-footer {
+  display: none;
+}
+
 /* Print Rules - Editorial PDF Export Specifications for MÉTODO ID360 */
 @media print {
   @page {
     size: A4;
-    margin: 14mm 12mm;
+    margin: 14mm 12mm 20mm 12mm;
   }
   header, .topbar, .ambient, .no-print, footer, .landing-actions, .actions { display: none !important; }
   body, html {
@@ -439,6 +445,39 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
   .id360-page-break, .report-break {
     break-before: page;
     page-break-before: always;
+  }
+  .print-watermark-overlay {
+    display: grid !important;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    place-items: center;
+    opacity: 0.045;
+    transform: rotate(-28deg);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 16px;
+    font-weight: 800;
+    color: #1a293f;
+    text-align: center;
+    line-height: 2.6;
+    user-select: none;
+  }
+  .print-watermark-footer {
+    display: flex !important;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 9999;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 8px;
+    border-top: 1px solid #cbd2db;
+    background: rgba(255, 255, 255, 0.94);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 8.5px;
+    color: #404751;
   }
   table { width: 100% !important; border-collapse: collapse !important; }
   tr { break-inside: avoid; page-break-inside: avoid; }

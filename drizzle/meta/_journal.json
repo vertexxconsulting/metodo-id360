@@ -15,6 +15,13 @@
       "when": 1796570387699,
       "tag": "0001_long_prowler",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796592422066,
+      "tag": "0002_freezing_eddie_brock",
+      "breakpoints": true
     }
   ]
 }

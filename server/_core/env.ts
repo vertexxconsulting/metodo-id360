@@ -24,10 +24,8 @@ export const ENV = {
     process.env.JWT_SECRET ??
     process.env.NEON_AUTH_COOKIE_SECRET ??
     "id360-dev-fallback-secret-change-in-production",
-  databaseUrl:
-    process.env.DATABASE_URL ??
-    process.env.POSTGRES_URL ??
-    "",
+  cronSecret: process.env.CRON_SECRET ?? "",
+  databaseUrl: process.env.DATABASE_URL ?? process.env.POSTGRES_URL ?? "",
   databaseUrlUnpooled:
     process.env.DATABASE_URL_UNPOOLED ??
     process.env.DATABASE_URL ??
@@ -38,8 +36,7 @@ export const ENV = {
   adminOwnerEmails: parseList(process.env.ADMIN_OWNER_EMAILS, DEFAULT_ADMIN_OWNERS),
   primaryDomain:
     process.env.VITE_PRIMARY_DOMAIN ?? "https://id360.patrickteixeira.com",
-  rootDomain:
-    process.env.VITE_ROOT_DOMAIN ?? "https://patrickteixeira.com",
+  rootDomain: process.env.VITE_ROOT_DOMAIN ?? "https://patrickteixeira.com",
   adminSubdomain:
     process.env.VITE_SUBDOMAIN_ADMIN ?? "https://metodo.patrickteixeira.com",
   hotmartCheckoutUrl:
@@ -47,6 +44,9 @@ export const ENV = {
   hotmartHottok: process.env.HOTMART_HOTTOK ?? "",
   resendApiKey: process.env.RESEND_API_KEY ?? "",
   supportEmail: process.env.SUPPORT_EMAIL ?? "suporte@patrickteixeira.com",
+  resendFromPurchase:
+    process.env.RESEND_FROM_PURCHASE ??
+    "Comercial ID360 <comercial@patrickteixeira.com>",
   resendFromWelcome:
     process.env.RESEND_FROM_WELCOME ??
     "Método ID360 <boasvindas@patrickteixeira.com>",
@@ -59,6 +59,14 @@ export const ENV = {
   resendFromSecurity:
     process.env.RESEND_FROM_SECURITY ??
     "Segurança ID360 <seguranca@patrickteixeira.com>",
+  awsEndpointUrlS3: process.env.AWS_ENDPOINT_URL_S3 ?? "",
+  awsAccessKeyId: process.env.AWS_ACCESS_KEY_ID ?? "",
+  awsSecretAccessKey: process.env.AWS_SECRET_ACCESS_KEY ?? "",
+  awsRegion: process.env.AWS_REGION ?? "us-east-1",
+  bonusS3Bucket: process.env.BONUS_S3_BUCKET ?? "",
+  metaPixelId: process.env.META_PIXEL_ID ?? "",
+  metaCapiToken: process.env.META_CAPI_TOKEN ?? "",
+  gtmId: process.env.GTM_ID ?? "",
   oAuthServerUrl: process.env.OAUTH_SERVER_URL ?? "",
   ownerOpenId: process.env.OWNER_OPEN_ID ?? "",
   isProduction: process.env.NODE_ENV === "production",

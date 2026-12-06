@@ -2,6 +2,7 @@ import React from "react";
 import { motion } from "framer-motion";
 import { Check, Sparkles, ArrowRight, ShieldCheck } from "lucide-react";
 import { PRICING_COPY } from "@/data/landingData";
+import { trackInitiateCheckout } from "@/components/AnalyticsTracker";
 
 export default function PricingSection({ checkoutUrl }: { checkoutUrl?: string }) {
   const finalCheckoutUrl = checkoutUrl || PRICING_COPY.checkoutUrl;
@@ -92,6 +93,7 @@ export default function PricingSection({ checkoutUrl }: { checkoutUrl?: string }
               href={finalCheckoutUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => trackInitiateCheckout()}
               className="group w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-xs sm:text-sm font-bold text-white bg-[#896f3d] hover:bg-[#9e8147] rounded-xl shadow-[0_0_24px_-4px_rgba(137,111,61,0.85)] hover:shadow-[0_0_32px_-2px_rgba(137,111,61,1)] transition-all duration-150 hover:scale-[1.01] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#896f3d]"
             >
               <span>{PRICING_COPY.ctaButton}</span>

@@ -39,6 +39,9 @@ export const appSettings = pgTable("appSettings", {
   supportEmail: varchar("supportEmail", { length: 320 })
     .notNull()
     .default("suporte@patrickteixeira.com"),
+  purchaseSenderEmail: varchar("purchaseSenderEmail", { length: 320 })
+    .notNull()
+    .default("Comercial ID360 <comercial@patrickteixeira.com>"),
   welcomeSenderEmail: varchar("welcomeSenderEmail", { length: 320 })
     .notNull()
     .default("Método ID360 <boasvindas@patrickteixeira.com>"),
@@ -60,10 +63,26 @@ export const appSettings = pgTable("appSettings", {
   rootDomain: varchar("rootDomain", { length: 255 })
     .notNull()
     .default("https://patrickteixeira.com"),
+  upsellEnabled: integer("upsellEnabled").default(1).notNull(),
+  upsellTitle: varchar("upsellTitle", { length: 240 })
+    .notNull()
+    .default("Mentoria & Devolutiva Executiva Individual com Patrick Teixeira"),
+  upsellDescription: text("upsellDescription")
+    .notNull()
+    .default(
+      "Transforme o seu diagnóstico em execução acompanhada: destrave seus pontos de atrito pessoal e escale sua liderança nos próximos 90 dias."
+    ),
+  upsellButtonText: varchar("upsellButtonText", { length: 120 })
+    .notNull()
+    .default("APLICAR PARA DEVOLUTIVA INDIVIDUAL"),
+  upsellUrl: text("upsellUrl").notNull().default(""),
+  metaPixelId: varchar("metaPixelId", { length: 64 }).notNull().default(""),
+  metaCapiToken: text("metaCapiToken").notNull().default(""),
+  gtmId: varchar("gtmId", { length: 64 }).notNull().default(""),
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
 });
 
-/** Hotmart & Manual Buyer Licenses with Single-IP, Single-Device & Single-Completion enforcement. */
+/** Hotmart & Manual Buyer Licenses with Single-IP, Single-Device, LGPD & Completion enforcement. */
 export const buyerAccesses = pgTable("buyerAccesses", {
   id: serial("id").primaryKey(),
   hotmartTransactionId: varchar("hotmartTransactionId", { length: 128 })
@@ -98,11 +117,35 @@ export const buyerAccesses = pgTable("buyerAccesses", {
   resetRequestReason: text("resetRequestReason"),
   resetCount: integer("resetCount").default(0).notNull(),
   lastResetByAdminAt: timestamp("lastResetByAdminAt"),
+  termsAcceptedVersion: varchar("termsAcceptedVersion", { length: 32 }),
+  termsAcceptedAt: timestamp("termsAcceptedAt"),
+  termsAcceptedIp: varchar("termsAcceptedIp", { length: 64 }),
+  termsAcceptedUserAgent: text("termsAcceptedUserAgent"),
+  abandonedReminder24hSentAt: timestamp("abandonedReminder24hSentAt"),
+  abandonedReminder48hSentAt: timestamp("abandonedReminder48hSentAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
 });
 
-/** Immutable security audit trail for logins, IP/device mismatches, resets, and webhooks. */
+/** Private Bonus E-book Vault (S3 / Neon Object Storage or Private Postgres Vault with 5-min signed links). */
+export const bonusAssets = pgTable("bonusAssets", {
+  id: serial("id").primaryKey(),
+  slug: varchar("slug", { length: 64 }).notNull().unique(),
+  title: varchar("title", { length: 200 }).notNull(),
+  fileName: varchar("fileName", { length: 240 }).notNull(),
+  mimeType: varchar("mimeType", { length: 100 })
+    .notNull()
+    .default("application/pdf"),
+  sizeBytes: integer("sizeBytes").notNull(),
+  storageProvider: varchar("storageProvider", { length: 32 })
+    .notNull()
+    .default("postgres"),
+  s3Key: varchar("s3Key", { length: 500 }),
+  contentBase64: text("contentBase64"),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull(),
+});
+
+/** Immutable security audit trail for logins, IP/device mismatches, resets, downloads, and webhooks. */
 export const securityAuditLogs = pgTable("securityAuditLogs", {
   id: serial("id").primaryKey(),
   buyerAccessId: integer("buyerAccessId"),
@@ -159,6 +202,7 @@ export type InsertUser = typeof users.$inferInsert;
 export type AppSettings = typeof appSettings.$inferSelect;
 export type BuyerAccess = typeof buyerAccesses.$inferSelect;
 export type InsertBuyerAccess = typeof buyerAccesses.$inferInsert;
+export type BonusAsset = typeof bonusAssets.$inferSelect;
 export type SecurityAuditLog = typeof securityAuditLogs.$inferSelect;
 export type InsertSecurityAuditLog = typeof securityAuditLogs.$inferInsert;
 export type EmailLog = typeof emailLogs.$inferSelect;

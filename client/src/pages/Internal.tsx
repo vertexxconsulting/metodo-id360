@@ -3,12 +3,14 @@ import {
   AlertTriangle,
   ArrowLeft,
   Ban,
+  BookOpen,
   CheckCircle2,
   ChevronDown,
   Copy,
   Database,
   Eye,
   FileJson,
+  FileText,
   KeyRound,
   Lock,
   LogOut,
@@ -22,6 +24,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  TrendingUp,
   Unlock,
   Upload,
   Users,
@@ -44,7 +47,7 @@ import {
 import { ID360EditorialReports } from "@/components/ID360EditorialReports";
 import { BrandHeaderLogo } from "./DiagnosticPortal";
 
-type AdminTab = "buyers" | "diagnostics" | "security" | "settings";
+type AdminTab = "buyers" | "diagnostics" | "security" | "growth" | "settings";
 type JsonRecord = Record<string, unknown>;
 
 function parseJson(value: string): JsonRecord {
@@ -164,11 +167,15 @@ export default function Internal() {
   const adminSettingsQuery = trpc.settings.getAdmin.useQuery(undefined, {
     enabled: isAdmin,
   });
+  const bonusBooksAdminQuery = trpc.admin.listBonusBooks.useQuery(undefined, {
+    enabled: isAdmin,
+  });
 
   // Settings Form State
   const [formSettings, setFormSettings] = useState({
     whatsappNumber: "",
     supportEmail: "suporte@patrickteixeira.com",
+    purchaseSenderEmail: "Comercial ID360 <comercial@patrickteixeira.com>",
     welcomeSenderEmail: "Método ID360 <boasvindas@patrickteixeira.com>",
     accessSenderEmail: "Acesso ID360 <acesso@patrickteixeira.com>",
     supportSenderEmail: "Suporte ID360 <suporte@patrickteixeira.com>",
@@ -176,6 +183,15 @@ export default function Internal() {
     hotmartCheckoutUrl: "https://pay.hotmart.com/P108819690P",
     primaryDomain: "https://id360.patrickteixeira.com",
     rootDomain: "https://patrickteixeira.com",
+    upsellEnabled: 1,
+    upsellTitle: "Mentoria & Devolutiva Executiva Individual com Patrick Teixeira",
+    upsellDescription:
+      "Transforme o seu diagnóstico em execução acompanhada: destrave seus pontos de atrito pessoal e escale sua liderança nos próximos 90 dias.",
+    upsellButtonText: "APLICAR PARA DEVOLUTIVA INDIVIDUAL",
+    upsellUrl: "",
+    metaPixelId: "",
+    metaCapiToken: "",
+    gtmId: "",
   });
   const [testEmailTo, setTestEmailTo] = useState("");
 
@@ -184,6 +200,7 @@ export default function Internal() {
       setFormSettings({
         whatsappNumber: adminSettingsQuery.data.whatsappNumber,
         supportEmail: adminSettingsQuery.data.supportEmail,
+        purchaseSenderEmail: adminSettingsQuery.data.purchaseSenderEmail,
         welcomeSenderEmail: adminSettingsQuery.data.welcomeSenderEmail,
         accessSenderEmail: adminSettingsQuery.data.accessSenderEmail,
         supportSenderEmail: adminSettingsQuery.data.supportSenderEmail,
@@ -191,6 +208,14 @@ export default function Internal() {
         hotmartCheckoutUrl: adminSettingsQuery.data.hotmartCheckoutUrl,
         primaryDomain: adminSettingsQuery.data.primaryDomain,
         rootDomain: adminSettingsQuery.data.rootDomain,
+        upsellEnabled: adminSettingsQuery.data.upsellEnabled,
+        upsellTitle: adminSettingsQuery.data.upsellTitle,
+        upsellDescription: adminSettingsQuery.data.upsellDescription,
+        upsellButtonText: adminSettingsQuery.data.upsellButtonText,
+        upsellUrl: adminSettingsQuery.data.upsellUrl,
+        metaPixelId: adminSettingsQuery.data.metaPixelId,
+        metaCapiToken: adminSettingsQuery.data.metaCapiToken,
+        gtmId: adminSettingsQuery.data.gtmId,
       });
     }
   }, [adminSettingsQuery.data]);
@@ -261,6 +286,46 @@ export default function Internal() {
     },
     onError: (err) => toast.error(err.message),
   });
+
+  const uploadBonusBook = trpc.admin.uploadBonusBook.useMutation({
+    onSuccess: async () => {
+      await bonusBooksAdminQuery.refetch();
+      toast.success("Livro PDF bônus salvo no cofre privado com sucesso!");
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const runAbandonedRecovery = trpc.admin.runAbandonedRecovery.useMutation({
+    onSuccess: async (res) => {
+      await refreshAll();
+      toast.success(
+        `Recuperação concluída: ${res.sent24h} lembrete(s) 24h e ${res.sent48h} lembrete(s) 48h.`
+      );
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const handleBonusPdfFile = (
+    slug: "curando-almas-feridas" | "escada-invisivel",
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      toast.error("Envie apenas arquivos em formato PDF.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      uploadBonusBook.mutate({
+        slug,
+        fileName: file.name,
+        base64Data: result,
+      });
+    };
+    reader.readAsDataURL(file);
+  };
 
   const sendTestEmail = trpc.admin.sendTestEmail.useMutation({
     onSuccess: async (res) => {
@@ -501,6 +566,13 @@ export default function Internal() {
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab("growth")}
+            className={`tab-pill ${activeTab === "growth" ? "active" : ""}`}
+          >
+            Bônus PDF, Upsell & Pixel
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab("settings")}
             className={`tab-pill ${activeTab === "settings" ? "active" : ""}`}
           >
@@ -520,13 +592,26 @@ export default function Internal() {
                   Compradores e Travas de Acesso
                 </h2>
               </div>
-              <button
-                type="button"
-                className="subtle-btn"
-                onClick={() => refreshAll()}
-              >
-                <RefreshCw size={14} /> Atualizar lista
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={runAbandonedRecovery.isPending}
+                  onClick={() => runAbandonedRecovery.mutate()}
+                  className="secondary-btn !min-h-[36px]"
+                >
+                  <Mail size={13} />{" "}
+                  {runAbandonedRecovery.isPending
+                    ? "Processando..."
+                    : "Disparar Recuperação 24h/48h Agora"}
+                </button>
+                <button
+                  type="button"
+                  className="subtle-btn"
+                  onClick={() => refreshAll()}
+                >
+                  <RefreshCw size={14} /> Atualizar lista
+                </button>
+              </div>
             </div>
 
             {!buyersQuery.data?.length ? (
@@ -567,6 +652,16 @@ export default function Internal() {
                             {b.suspiciousAttempts > 0 && (
                               <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-rose-100 text-rose-900 border border-rose-300">
                                 🛡 {b.suspiciousAttempts} tentativa(s) bloqueada(s)
+                              </span>
+                            )}
+                            {b.termsAcceptedVersion && (
+                              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-900 border border-emerald-200">
+                                ✓ LGPD {b.termsAcceptedVersion}
+                              </span>
+                            )}
+                            {b.abandonedReminder48hSentAt && (
+                              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-300">
+                                Lembrete 48h enviado
                               </span>
                             )}
                           </div>
@@ -1049,7 +1144,206 @@ export default function Internal() {
         )}
 
         {/* =========================================================
-            TAB 4: SETTINGS, DOMAINS, HOTMART & RESEND
+            TAB 4: BONUS PDF VAULT, DYNAMIC UPSELL & META PIXEL/CAPI
+           ========================================================= */}
+        {activeTab === "growth" && (
+          <div className="mt-6 space-y-6">
+            {/* Bonus Books Upload */}
+            <div className="bg-white border border-[#dce1e7] rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+              <div>
+                <span className="section-kicker">
+                  <BookOpen size={13} /> Entrega Privada Pós-Diagnóstico
+                </span>
+                <h2 className="text-lg font-extrabold text-[#1a293f] mt-1">
+                  Livros Digitais Bônus (Links Expiram em 5 Minutos por IP)
+                </h2>
+                <p className="text-xs text-[#404751] m-0">
+                  Faça o upload dos PDFs oficiais. Eles ficam armazenados em cofre privado e só são liberados para compradores que concluírem as 128 questões.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {(bonusBooksAdminQuery.data || []).map((book) => (
+                  <div
+                    key={book.slug}
+                    className="p-4 rounded-xl bg-[#f8f9fb] border border-[#dce1e7] space-y-3"
+                  >
+                    <div className="flex items-start gap-3">
+                      <img
+                        src={book.coverUrl}
+                        alt={book.title}
+                        className="w-16 h-20 object-cover rounded-lg border border-[#896f3d] shrink-0"
+                      />
+                      <div className="text-xs space-y-1">
+                        <strong className="text-sm text-[#1a293f] block">
+                          {book.title}
+                        </strong>
+                        {book.available ? (
+                          <div className="text-emerald-800 font-semibold">
+                            ✓ Arquivo ativo: {book.fileName} (
+                            {Math.round((book.sizeBytes || 0) / 1024)} KB ·{" "}
+                            {book.storageProvider})
+                          </div>
+                        ) : (
+                          <div className="text-amber-800 font-semibold">
+                            Aguardando upload do PDF
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#1a293f] hover:bg-[#896f3d] text-white text-xs font-bold cursor-pointer transition">
+                      <Upload size={13} />
+                      <span>
+                        {uploadBonusBook.isPending
+                          ? "Enviando PDF..."
+                          : book.available
+                            ? "Substituir PDF"
+                            : "Enviar PDF"}
+                      </span>
+                      <input
+                        type="file"
+                        accept=".pdf,application/pdf"
+                        className="hidden"
+                        onChange={(e) =>
+                          handleBonusPdfFile(
+                            book.slug as "curando-almas-feridas" | "escada-invisivel",
+                            e
+                          )
+                        }
+                      />
+                    </label>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Dynamic Upsell & Pixel/GTM Config */}
+            <div className="bg-white border border-[#dce1e7] rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+              <div>
+                <span className="section-kicker">
+                  <TrendingUp size={13} /> Conversão High-Ticket & Traqueamento
+                </span>
+                <h2 className="text-lg font-extrabold text-[#1a293f] mt-1">
+                  Upsell Dinâmico no Resultado + Meta Pixel / CAPI / GTM
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <label className="flex items-center gap-2 text-xs font-bold text-[#1a293f] md:col-span-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(formSettings.upsellEnabled)}
+                    onChange={(e) =>
+                      setFormSettings((s) => ({
+                        ...s,
+                        upsellEnabled: e.target.checked ? 1 : 0,
+                      }))
+                    }
+                    className="accent-[#896f3d]"
+                  />
+                  <span>Exibir bloco de Upsell / Mentoria Dinâmica ao final do resultado 360°</span>
+                </label>
+
+                <label className="field-label">
+                  <span>Título da Oferta de Mentoria / Devolutiva</span>
+                  <input
+                    value={formSettings.upsellTitle}
+                    onChange={(e) =>
+                      setFormSettings((s) => ({ ...s, upsellTitle: e.target.value }))
+                    }
+                  />
+                </label>
+                <label className="field-label">
+                  <span>Texto do Botão CTA</span>
+                  <input
+                    value={formSettings.upsellButtonText}
+                    onChange={(e) =>
+                      setFormSettings((s) => ({
+                        ...s,
+                        upsellButtonText: e.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="field-label md:col-span-2">
+                  <span>Descrição da Oferta</span>
+                  <textarea
+                    rows={2}
+                    value={formSettings.upsellDescription}
+                    onChange={(e) =>
+                      setFormSettings((s) => ({
+                        ...s,
+                        upsellDescription: e.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="field-label md:col-span-2">
+                  <span>URL de Destino do Upsell (vazio = abre WhatsApp automático com o gargalo do aluno)</span>
+                  <input
+                    value={formSettings.upsellUrl}
+                    onChange={(e) =>
+                      setFormSettings((s) => ({ ...s, upsellUrl: e.target.value }))
+                    }
+                    placeholder="https://patrickteixeira.com/mentoria (ou deixe vazio para WhatsApp)"
+                  />
+                </label>
+
+                <label className="field-label">
+                  <span>Meta Pixel ID (Client-side + CAPI)</span>
+                  <input
+                    value={formSettings.metaPixelId}
+                    onChange={(e) =>
+                      setFormSettings((s) => ({ ...s, metaPixelId: e.target.value }))
+                    }
+                    placeholder="Ex.: 123456789012345"
+                  />
+                </label>
+                <label className="field-label">
+                  <span>Google Tag Manager ID (GTM)</span>
+                  <input
+                    value={formSettings.gtmId}
+                    onChange={(e) =>
+                      setFormSettings((s) => ({ ...s, gtmId: e.target.value }))
+                    }
+                    placeholder="Ex.: GTM-XXXXXXX"
+                  />
+                </label>
+                <label className="field-label md:col-span-2">
+                  <span>Meta Conversions API Access Token (CAPI Server-Side na Hotmart)</span>
+                  <input
+                    type="password"
+                    value={formSettings.metaCapiToken}
+                    onChange={(e) =>
+                      setFormSettings((s) => ({
+                        ...s,
+                        metaCapiToken: e.target.value,
+                      }))
+                    }
+                    placeholder="Token secreto da API de Conversões da Meta"
+                  />
+                </label>
+              </div>
+
+              <div className="flex justify-end pt-2 border-t border-[#e6eaef]">
+                <button
+                  type="button"
+                  disabled={updateSettings.isPending}
+                  onClick={() => updateSettings.mutate(formSettings)}
+                  className="primary-btn"
+                >
+                  <Save size={15} />{" "}
+                  {updateSettings.isPending
+                    ? "Salvando..."
+                    : "Salvar Bônus, Upsell & Pixel"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* =========================================================
+            TAB 5: SETTINGS, DOMAINS, HOTMART & RESEND
            ========================================================= */}
         {activeTab === "settings" && (
           <div className="mt-6 space-y-6">
@@ -1145,6 +1439,18 @@ export default function Internal() {
                       setFormSettings((s) => ({
                         ...s,
                         supportEmail: e.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="field-label">
+                  <span>Remetente 0 — Confirmação de Compra (Resend)</span>
+                  <input
+                    value={formSettings.purchaseSenderEmail}
+                    onChange={(e) =>
+                      setFormSettings((s) => ({
+                        ...s,
+                        purchaseSenderEmail: e.target.value,
                       }))
                     }
                   />

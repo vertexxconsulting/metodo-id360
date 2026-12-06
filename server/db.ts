@@ -1,8 +1,9 @@
 import { neon } from "@neondatabase/serverless";
-import { count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-http";
 import {
   appSettings,
+  bonusAssets,
   buyerAccesses,
   emailLogs,
   InsertBuyerAccess,
@@ -189,6 +190,7 @@ const DEFAULT_SETTINGS = {
   id: 1,
   whatsappNumber: "",
   supportEmail: ENV.supportEmail,
+  purchaseSenderEmail: ENV.resendFromPurchase,
   welcomeSenderEmail: ENV.resendFromWelcome,
   accessSenderEmail: ENV.resendFromAccess,
   supportSenderEmail: ENV.resendFromSupport,
@@ -196,6 +198,15 @@ const DEFAULT_SETTINGS = {
   hotmartCheckoutUrl: ENV.hotmartCheckoutUrl,
   primaryDomain: ENV.primaryDomain,
   rootDomain: ENV.rootDomain,
+  upsellEnabled: 1,
+  upsellTitle: "Mentoria & Devolutiva Executiva Individual com Patrick Teixeira",
+  upsellDescription:
+    "Transforme o seu diagnóstico em execução acompanhada: destrave seus pontos de atrito pessoal e escale sua liderança nos próximos 90 dias.",
+  upsellButtonText: "APLICAR PARA DEVOLUTIVA INDIVIDUAL",
+  upsellUrl: "",
+  metaPixelId: ENV.metaPixelId,
+  metaCapiToken: ENV.metaCapiToken,
+  gtmId: ENV.gtmId,
   updatedAt: new Date(),
 };
 
@@ -203,13 +214,18 @@ export async function getAppSettings() {
   try {
     const db = await getDb();
     if (db) {
-      const result = await db.select().from(appSettings).limit(1);
+      const result = await db
+        .select()
+        .from(appSettings)
+        .orderBy(asc(appSettings.id))
+        .limit(1);
       if (result[0]) return result[0];
       const inserted = await db
         .insert(appSettings)
         .values({
           whatsappNumber: "",
           supportEmail: ENV.supportEmail,
+          purchaseSenderEmail: ENV.resendFromPurchase,
           welcomeSenderEmail: ENV.resendFromWelcome,
           accessSenderEmail: ENV.resendFromAccess,
           supportSenderEmail: ENV.resendFromSupport,
@@ -217,6 +233,14 @@ export async function getAppSettings() {
           hotmartCheckoutUrl: ENV.hotmartCheckoutUrl,
           primaryDomain: ENV.primaryDomain,
           rootDomain: ENV.rootDomain,
+          upsellEnabled: 1,
+          upsellTitle: DEFAULT_SETTINGS.upsellTitle,
+          upsellDescription: DEFAULT_SETTINGS.upsellDescription,
+          upsellButtonText: DEFAULT_SETTINGS.upsellButtonText,
+          upsellUrl: "",
+          metaPixelId: ENV.metaPixelId,
+          metaCapiToken: ENV.metaCapiToken,
+          gtmId: ENV.gtmId,
         })
         .returning();
       if (inserted[0]) return inserted[0];
@@ -230,6 +254,7 @@ export async function getAppSettings() {
 export async function updateAppSettings(patch: {
   whatsappNumber?: string;
   supportEmail?: string;
+  purchaseSenderEmail?: string;
   welcomeSenderEmail?: string;
   accessSenderEmail?: string;
   supportSenderEmail?: string;
@@ -237,12 +262,21 @@ export async function updateAppSettings(patch: {
   hotmartCheckoutUrl?: string;
   primaryDomain?: string;
   rootDomain?: string;
+  upsellEnabled?: number;
+  upsellTitle?: string;
+  upsellDescription?: string;
+  upsellButtonText?: string;
+  upsellUrl?: string;
+  metaPixelId?: string;
+  metaCapiToken?: string;
+  gtmId?: string;
 }) {
   const db = requireDb(await getDb());
   const current = await getAppSettings();
   const nextValues = {
     whatsappNumber: patch.whatsappNumber ?? current.whatsappNumber,
     supportEmail: patch.supportEmail ?? current.supportEmail,
+    purchaseSenderEmail: patch.purchaseSenderEmail ?? current.purchaseSenderEmail,
     welcomeSenderEmail: patch.welcomeSenderEmail ?? current.welcomeSenderEmail,
     accessSenderEmail: patch.accessSenderEmail ?? current.accessSenderEmail,
     supportSenderEmail: patch.supportSenderEmail ?? current.supportSenderEmail,
@@ -250,12 +284,21 @@ export async function updateAppSettings(patch: {
     hotmartCheckoutUrl: patch.hotmartCheckoutUrl ?? current.hotmartCheckoutUrl,
     primaryDomain: patch.primaryDomain ?? current.primaryDomain,
     rootDomain: patch.rootDomain ?? current.rootDomain,
+    upsellEnabled: patch.upsellEnabled ?? current.upsellEnabled,
+    upsellTitle: patch.upsellTitle ?? current.upsellTitle,
+    upsellDescription: patch.upsellDescription ?? current.upsellDescription,
+    upsellButtonText: patch.upsellButtonText ?? current.upsellButtonText,
+    upsellUrl: patch.upsellUrl ?? current.upsellUrl,
+    metaPixelId: patch.metaPixelId ?? current.metaPixelId,
+    metaCapiToken: patch.metaCapiToken ?? current.metaCapiToken,
+    gtmId: patch.gtmId ?? current.gtmId,
     updatedAt: new Date(),
   };
 
   const existing = await db
     .select({ id: appSettings.id })
     .from(appSettings)
+    .orderBy(asc(appSettings.id))
     .limit(1);
 
   if (existing[0]) {
@@ -274,7 +317,7 @@ export async function saveAppSettings(whatsappNumber: string) {
 }
 
 // ============================================================================
-// Buyer Accesses (Hotmart + IP/Device Lock + Completion Lock)
+// Buyer Accesses (Hotmart + IP/Device Lock + Completion Lock + LGPD + Recovery)
 // ============================================================================
 
 export async function getBuyerAccessById(id: number) {
@@ -352,6 +395,115 @@ export async function listBuyerAccesses(limitCount = 250) {
     .from(buyerAccesses)
     .orderBy(desc(buyerAccesses.createdAt))
     .limit(limitCount);
+}
+
+export async function findIncompleteBuyerAccessesForRecovery() {
+  const db = requireDb(await getDb());
+  return db
+    .select({
+      id: buyerAccesses.id,
+      buyerName: buyerAccesses.buyerName,
+      buyerEmail: buyerAccesses.buyerEmail,
+      accessStatus: buyerAccesses.accessStatus,
+      currentPhase: buyerAccesses.currentPhase,
+      draftAnswersJson: buyerAccesses.draftAnswersJson,
+      createdAt: buyerAccesses.createdAt,
+      lastAccessAt: buyerAccesses.lastAccessAt,
+      abandonedReminder24hSentAt: buyerAccesses.abandonedReminder24hSentAt,
+      abandonedReminder48hSentAt: buyerAccesses.abandonedReminder48hSentAt,
+    })
+    .from(buyerAccesses)
+    .where(
+      and(
+        inArray(buyerAccesses.accessStatus, ["ACTIVE", "IN_PROGRESS"]),
+        isNull(buyerAccesses.completedAt)
+      )
+    )
+    .orderBy(desc(buyerAccesses.createdAt))
+    .limit(500);
+}
+
+// ============================================================================
+// Bonus Assets (Metadata-first to minimize Neon egress)
+// ============================================================================
+
+export async function listBonusAssetsMetadata() {
+  const db = requireDb(await getDb());
+  return db
+    .select({
+      id: bonusAssets.id,
+      slug: bonusAssets.slug,
+      title: bonusAssets.title,
+      fileName: bonusAssets.fileName,
+      mimeType: bonusAssets.mimeType,
+      sizeBytes: bonusAssets.sizeBytes,
+      storageProvider: bonusAssets.storageProvider,
+      s3Key: bonusAssets.s3Key,
+      updatedAt: bonusAssets.updatedAt,
+    })
+    .from(bonusAssets);
+}
+
+export async function getBonusAssetWithPayload(slug: string) {
+  const db = requireDb(await getDb());
+  const rows = await db
+    .select()
+    .from(bonusAssets)
+    .where(eq(bonusAssets.slug, slug))
+    .limit(1);
+  return rows[0];
+}
+
+export async function upsertBonusAsset(input: {
+  slug: string;
+  title: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  storageProvider: "s3" | "postgres";
+  s3Key?: string | null;
+  contentBase64?: string | null;
+}) {
+  const db = requireDb(await getDb());
+  const [saved] = await db
+    .insert(bonusAssets)
+    .values({
+      slug: input.slug,
+      title: input.title,
+      fileName: input.fileName,
+      mimeType: input.mimeType,
+      sizeBytes: input.sizeBytes,
+      storageProvider: input.storageProvider,
+      s3Key: input.s3Key ?? null,
+      contentBase64: input.contentBase64 ?? null,
+      updatedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: bonusAssets.slug,
+      set: {
+        title: input.title,
+        fileName: input.fileName,
+        mimeType: input.mimeType,
+        sizeBytes: input.sizeBytes,
+        storageProvider: input.storageProvider,
+        s3Key: input.s3Key ?? null,
+        contentBase64: input.contentBase64 ?? null,
+        updatedAt: new Date(),
+      },
+    })
+    .returning({
+      id: bonusAssets.id,
+      slug: bonusAssets.slug,
+      title: bonusAssets.title,
+      fileName: bonusAssets.fileName,
+      mimeType: bonusAssets.mimeType,
+      sizeBytes: bonusAssets.sizeBytes,
+      storageProvider: bonusAssets.storageProvider,
+      s3Key: bonusAssets.s3Key,
+      updatedAt: bonusAssets.updatedAt,
+    });
+
+  return saved;
 }
 
 // ============================================================================

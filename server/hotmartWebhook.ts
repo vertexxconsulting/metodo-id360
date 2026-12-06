@@ -5,7 +5,12 @@ import {
   insertSecurityAuditLog,
   updateBuyerAccessById,
 } from "./db";
-import { sendAccessCredentialsEmail, sendWelcomeOnboardingEmail } from "./email";
+import {
+  sendAccessCredentialsEmail,
+  sendPurchaseConfirmationEmail,
+  sendWelcomeOnboardingEmail,
+} from "./email";
+import { sendMetaCapiPurchaseEvent } from "./metaCapi";
 import {
   extractClientIp,
   extractUserAgent,
@@ -195,29 +200,48 @@ export function registerHotmartWebhookRoute(app: Express) {
           }),
         });
 
-        // Dispatch separated Welcome email + Access Credentials email
-        const [welcomeResult, credentialsResult] = await Promise.all([
-          sendWelcomeOnboardingEmail({
-            buyerAccessId: buyerRecord.id,
-            buyerName: buyerRecord.buyerName,
-            buyerEmail: buyerRecord.buyerEmail,
-            transactionId: parsed.transactionId,
-          }),
-          sendAccessCredentialsEmail({
-            buyerAccessId: buyerRecord.id,
-            buyerName: buyerRecord.buyerName,
-            buyerEmail: buyerRecord.buyerEmail,
-            plainPassword,
-          }),
-        ]);
+        // Dispatch separated Purchase Confirmation, Welcome & Access Credentials emails + Meta CAPI
+        const [purchaseResult, welcomeResult, credentialsResult, capiResult] =
+          await Promise.all([
+            sendPurchaseConfirmationEmail({
+              buyerAccessId: buyerRecord.id,
+              buyerName: buyerRecord.buyerName,
+              buyerEmail: buyerRecord.buyerEmail,
+              transactionId: parsed.transactionId,
+              productName: parsed.productName,
+            }),
+            sendWelcomeOnboardingEmail({
+              buyerAccessId: buyerRecord.id,
+              buyerName: buyerRecord.buyerName,
+              buyerEmail: buyerRecord.buyerEmail,
+              transactionId: parsed.transactionId,
+            }),
+            sendAccessCredentialsEmail({
+              buyerAccessId: buyerRecord.id,
+              buyerName: buyerRecord.buyerName,
+              buyerEmail: buyerRecord.buyerEmail,
+              plainPassword,
+            }),
+            sendMetaCapiPurchaseEvent({
+              transactionId: parsed.transactionId,
+              buyerEmail: buyerRecord.buyerEmail,
+              buyerPhone: buyerRecord.buyerPhone,
+              buyerName: buyerRecord.buyerName,
+              clientIp: ipAddress,
+              userAgent,
+              valueBRL: 47.0,
+            }),
+          ]);
 
         res.status(200).json({
           ok: true,
           buyerAccessId: buyerRecord.id,
           emails: {
+            purchaseConfirmation: purchaseResult.status,
             welcome: welcomeResult.status,
             credentials: credentialsResult.status,
           },
+          metaCapi: capiResult.status,
         });
         return;
       }

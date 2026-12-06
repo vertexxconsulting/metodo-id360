@@ -8,6 +8,7 @@ import ComparisonSection from "@/components/landing/ComparisonSection";
 import PricingSection from "@/components/landing/PricingSection";
 import GuaranteeFAQ from "@/components/landing/GuaranteeFAQ";
 import Footer from "@/components/landing/Footer";
+import AnalyticsTracker from "@/components/AnalyticsTracker";
 
 export default function LandingPage() {
   const settingsQuery = trpc.settings.getPublic.useQuery(undefined, {
@@ -17,6 +18,11 @@ export default function LandingPage() {
 
   return (
     <main className="min-h-screen bg-[#1a293f] text-zinc-100 font-[var(--font-jakarta)] antialiased selection:bg-[#896f3d] selection:text-white overflow-x-hidden">
+      <AnalyticsTracker
+        metaPixelId={settingsQuery.data?.metaPixelId}
+        gtmId={settingsQuery.data?.gtmId}
+        pageType="landing"
+      />
       <Hero />
       <ProblemSection />
       <MethodSection />

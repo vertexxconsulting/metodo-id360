@@ -2,6 +2,7 @@ import React from "react";
 import { CheckCircle2, KeyRound, Mail, ShieldCheck, ArrowRight } from "lucide-react";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
+import AnalyticsTracker from "@/components/AnalyticsTracker";
 
 export default function ThankYouPage() {
   const settingsQuery = trpc.settings.getPublic.useQuery(undefined, {
@@ -11,6 +12,11 @@ export default function ThankYouPage() {
 
   return (
     <main className="min-h-screen bg-[#1a293f] text-zinc-100 flex items-center justify-center px-4 py-12">
+      <AnalyticsTracker
+        metaPixelId={settingsQuery.data?.metaPixelId}
+        gtmId={settingsQuery.data?.gtmId}
+        pageType="thankyou"
+      />
       <div className="max-w-xl w-full bg-[#404751]/55 border-2 border-[#896f3d] rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
         <div className="flex items-center justify-between border-b border-[#404751] pb-4">
           <img
