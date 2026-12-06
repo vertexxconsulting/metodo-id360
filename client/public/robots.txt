@@ -1,2 +1,9 @@
 User-agent: *
-Disallow: /
+Allow: /
+Disallow: /diagnostico
+Disallow: /id360
+Disallow: /acesso
+Disallow: /obrigado
+Disallow: /interno
+Disallow: /admin
+Disallow: /api/

@@ -1,65 +1,235 @@
-import { COOKIE_NAME, ONE_YEAR_MS, OAUTH_STATE_COOKIE, decodeOAuthState } from "@shared/const";
-import { parse as parseCookieHeader } from "cookie";
+import { COOKIE_NAME, ONE_YEAR_MS } from "../../shared/const";
+import { COOKIE_NAMES } from "../../shared/domains";
 import type { Express, Request, Response } from "express";
 import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
+import { ENV } from "./env";
 import { sdk } from "./sdk";
 
-function getQueryParam(req: Request, key: string): string | undefined {
-  const value = req.query[key];
-  return typeof value === "string" ? value : undefined;
+async function callNeonAuthEndpoint(
+  path: string,
+  payload: Record<string, unknown>,
+  req: Request
+) {
+  if (!ENV.neonAuthBaseUrl) {
+    throw new Error("NEON_AUTH_BASE_URL is not configured");
+  }
+  const baseUrl = ENV.neonAuthBaseUrl.replace(/\/$/, "");
+  const origin =
+    (typeof req.headers.origin === "string" && req.headers.origin) ||
+    ENV.primaryDomain;
+
+  const response = await fetch(`${baseUrl}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Origin: origin,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = (await response.json().catch(() => ({}))) as Record<
+    string,
+    unknown
+  >;
+  return { ok: response.ok, status: response.status, data };
 }
 
 export function registerOAuthRoutes(app: Express) {
-  app.get("/api/oauth/callback", async (req: Request, res: Response) => {
-    const code = getQueryParam(req, "code");
-    const state = getQueryParam(req, "state");
-
-    if (!code || !state) {
-      res.status(400).json({ error: "code and state are required" });
-      return;
-    }
-
-    // CSRF guard: the nonce in `state` must match the one-time cookie that
-    // startLogin set in the browser that began this login. An attacker can
-    // forge `state`, but cannot plant this cookie in the victim's browser.
-    const { nonce } = decodeOAuthState(state);
-    const expectedNonce = parseCookieHeader(req.headers.cookie ?? "")[OAUTH_STATE_COOKIE];
-    if (!nonce || nonce !== expectedNonce) {
-      res.status(403).json({ error: "invalid oauth state" });
-      return;
-    }
-    res.clearCookie(OAUTH_STATE_COOKIE, { path: "/", secure: true, sameSite: "none" });
-
+  app.get("/api/auth/admin-status", async (_req: Request, res: Response) => {
     try {
-      const tokenResponse = await sdk.exchangeCodeForToken(code, state);
-      const userInfo = await sdk.getUserInfo(tokenResponse.accessToken);
+      const adminCount = await db.countAdminUsers();
+      res.json({
+        hasAdmin: adminCount > 0,
+        neonAuthConfigured: Boolean(ENV.neonAuthBaseUrl),
+      });
+    } catch (error) {
+      console.error("[AdminAuth] Failed to check admin status:", error);
+      res.status(500).json({ hasAdmin: true, neonAuthConfigured: false });
+    }
+  });
 
-      if (!userInfo.openId) {
-        res.status(400).json({ error: "openId missing from user info" });
+  app.post("/api/auth/admin-login", async (req: Request, res: Response) => {
+    try {
+      const email = String(req.body?.email || "").trim().toLowerCase();
+      const password = String(req.body?.password || "");
+
+      if (!email || !password) {
+        res.status(400).json({ error: "E-mail e senha são obrigatórios." });
         return;
       }
 
-      await db.upsertUser({
-        openId: userInfo.openId,
-        name: userInfo.name || null,
-        email: userInfo.email ?? null,
-        loginMethod: userInfo.loginMethod ?? userInfo.platform ?? null,
-        lastSignedIn: new Date(),
+      const result = await callNeonAuthEndpoint(
+        "/sign-in/email",
+        { email, password },
+        req
+      );
+
+      if (!result.ok) {
+        const message =
+          typeof result.data?.message === "string"
+            ? result.data.message
+            : "Credenciais inválidas no Neon Auth.";
+        res.status(401).json({ error: message });
+        return;
+      }
+
+      const neonUser =
+        (result.data?.user as Record<string, unknown> | undefined) ||
+        (await db.getNeonAuthUserByEmail(email));
+
+      const neonUserId = String(neonUser?.id || "");
+      if (!neonUserId) {
+        res.status(401).json({ error: "Usuário não encontrado no Neon Auth." });
+        return;
+      }
+
+      const syncedUser = await sdk.resolveAndSyncNeonAdminUser({
+        neonAuthUserId: neonUserId,
+        email,
+        name: typeof neonUser?.name === "string" ? neonUser.name : undefined,
+        allowFirstAdminBootstrap: true,
       });
 
-      const sessionToken = await sdk.createSessionToken(userInfo.openId, {
-        name: userInfo.name || "",
+      if (syncedUser.role !== "admin") {
+        res.status(403).json({
+          error:
+            "Conta autenticada, mas sem permissão de administrador para o Painel Interno.",
+        });
+        return;
+      }
+
+      const sessionToken = await sdk.createSessionToken(syncedUser.openId, {
+        neonAuthUserId: syncedUser.neonAuthUserId ?? undefined,
+        email: syncedUser.email ?? email,
+        name: syncedUser.name ?? "Administrador",
+        role: "admin",
         expiresInMs: ONE_YEAR_MS,
       });
 
       const cookieOptions = getSessionCookieOptions(req);
-      res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
+      res.cookie(COOKIE_NAMES.adminSession, sessionToken, {
+        ...cookieOptions,
+        maxAge: ONE_YEAR_MS,
+      });
 
-      res.redirect(302, "/");
+      res.json({
+        ok: true,
+        user: {
+          id: syncedUser.id,
+          name: syncedUser.name,
+          email: syncedUser.email,
+          role: syncedUser.role,
+        },
+      });
     } catch (error) {
-      console.error("[OAuth] Callback failed", error);
-      res.status(500).json({ error: "OAuth callback failed" });
+      console.error("[AdminAuth] Login failed:", error);
+      res.status(500).json({ error: "Falha ao autenticar administrador." });
     }
+  });
+
+  app.post("/api/auth/admin-bootstrap", async (req: Request, res: Response) => {
+    try {
+      const adminCount = await db.countAdminUsers();
+      const email = String(req.body?.email || "").trim().toLowerCase();
+      const password = String(req.body?.password || "");
+      const name = String(req.body?.name || "Administrador ID360").trim();
+
+      const isOwnerEmail = ENV.adminOwnerEmails.includes(email);
+      if (adminCount > 0 && !isOwnerEmail) {
+        res.status(403).json({
+          error:
+            "O cadastro inicial de administrador já foi concluído. Utilize o login.",
+        });
+        return;
+      }
+
+      if (!email || password.length < 8) {
+        res.status(400).json({
+          error: "Informe um e-mail válido e uma senha com pelo menos 8 caracteres.",
+        });
+        return;
+      }
+
+      // Create in Neon Auth or sign in if already registered there
+      let signUpOrIn = await callNeonAuthEndpoint(
+        "/sign-up/email",
+        { email, password, name },
+        req
+      );
+
+      if (!signUpOrIn.ok) {
+        signUpOrIn = await callNeonAuthEndpoint(
+          "/sign-in/email",
+          { email, password },
+          req
+        );
+      }
+
+      if (!signUpOrIn.ok) {
+        const msg =
+          typeof signUpOrIn.data?.message === "string"
+            ? signUpOrIn.data.message
+            : "Não foi possível registrar no Neon Auth.";
+        res.status(400).json({ error: msg });
+        return;
+      }
+
+      const neonUser =
+        (signUpOrIn.data?.user as Record<string, unknown> | undefined) ||
+        (await db.getNeonAuthUserByEmail(email));
+
+      const neonUserId = String(neonUser?.id || "");
+      if (!neonUserId) {
+        res.status(500).json({ error: "Neon Auth não retornou o ID do usuário." });
+        return;
+      }
+
+      const syncedUser = await sdk.resolveAndSyncNeonAdminUser({
+        neonAuthUserId: neonUserId,
+        email,
+        name,
+        allowFirstAdminBootstrap: true,
+      });
+
+      if (syncedUser.role !== "admin") {
+        res.status(403).json({ error: "Permissão administrativa negada." });
+        return;
+      }
+
+      const sessionToken = await sdk.createSessionToken(syncedUser.openId, {
+        neonAuthUserId: syncedUser.neonAuthUserId ?? undefined,
+        email: syncedUser.email ?? email,
+        name: syncedUser.name ?? name,
+        role: "admin",
+        expiresInMs: ONE_YEAR_MS,
+      });
+
+      const cookieOptions = getSessionCookieOptions(req);
+      res.cookie(COOKIE_NAMES.adminSession, sessionToken, {
+        ...cookieOptions,
+        maxAge: ONE_YEAR_MS,
+      });
+
+      res.json({
+        ok: true,
+        user: {
+          id: syncedUser.id,
+          name: syncedUser.name,
+          email: syncedUser.email,
+          role: syncedUser.role,
+        },
+      });
+    } catch (error) {
+      console.error("[AdminAuth] Bootstrap failed:", error);
+      res.status(500).json({ error: "Falha ao configurar administrador." });
+    }
+  });
+
+  app.post("/api/auth/admin-logout", (req: Request, res: Response) => {
+    const cookieOptions = getSessionCookieOptions(req);
+    res.clearCookie(COOKIE_NAMES.adminSession, { ...cookieOptions, maxAge: -1 });
+    res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
+    res.json({ ok: true });
   });
 }

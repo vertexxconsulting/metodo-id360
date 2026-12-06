@@ -8,6 +8,13 @@
       "when": 1789565698457,
       "tag": "0000_military_magneto",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796570387699,
+      "tag": "0001_long_prowler",
+      "breakpoints": true
     }
   ]
 }

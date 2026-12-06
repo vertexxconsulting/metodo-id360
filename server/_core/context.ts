@@ -15,22 +15,8 @@ export async function createContext(
 
   try {
     user = await sdk.authenticateRequest(opts.req);
-  } catch (error) {
+  } catch {
     user = null;
-  }
-
-  if (!user) {
-    user = {
-      id: 1,
-      openId: "local-admin",
-      name: "Local Admin",
-      email: "admin@local.com",
-      loginMethod: "mock",
-      role: "admin",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      lastSignedIn: new Date(),
-    };
   }
 
   return {
