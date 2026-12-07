@@ -19,6 +19,13 @@ function RootEntry() {
     if (host.startsWith("acesso.")) {
       return <BuyerLogin />;
     }
+    if (host.startsWith("metodo.")) {
+      return (
+        <ProtectedRoute role="admin">
+          <Internal />
+        </ProtectedRoute>
+      );
+    }
   }
   return <LandingPage />;
 }
@@ -44,6 +51,7 @@ function Router() {
         )}
       </Route>
       <Route path="/admin/login" component={AdminLogin} />
+      <Route path="/cadastro-admin" component={AdminLogin} />
       <Route path="/interno">
         {() => (
           <ProtectedRoute role="admin">

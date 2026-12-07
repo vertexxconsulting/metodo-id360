@@ -9,6 +9,7 @@ import fs from "fs";
 import { createServer } from "http";
 import net from "net";
 import path from "path";
+import { fileURLToPath } from "node:url";
 import { ALLOWED_CORS_ORIGINS } from "../../shared/domains";
 import { registerAbandonedCronRoute } from "../abandonedCron";
 import { registerBonusDownloadRoute } from "../bonusStorage";
@@ -19,10 +20,11 @@ import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
 
 function serveProductionStatic(app: Express) {
+  const currentDir = path.dirname(fileURLToPath(import.meta.url));
   const distPath =
     process.env.NODE_ENV === "development"
-      ? path.resolve(import.meta.dirname, "../..", "dist", "public")
-      : path.resolve(import.meta.dirname, "public");
+      ? path.resolve(currentDir, "../..", "dist", "public")
+      : path.resolve(currentDir, "public");
   if (!fs.existsSync(distPath)) {
     console.warn(
       `[Static] Build directory not found at ${distPath}; run npm run build first`

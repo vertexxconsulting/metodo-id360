@@ -31,8 +31,12 @@ export const ENV = {
     process.env.DATABASE_URL ??
     process.env.POSTGRES_URL ??
     "",
-  neonAuthBaseUrl: process.env.NEON_AUTH_BASE_URL ?? "",
-  neonAuthJwksUrl: process.env.NEON_AUTH_JWKS_URL ?? "",
+  neonAuthBaseUrl:
+    process.env.NEON_AUTH_BASE_URL ??
+    "https://ep-frosty-tooth-b64pu0j7.neonauth.c-2.sa-east-1.aws.neon.tech/neondb/auth",
+  neonAuthJwksUrl:
+    process.env.NEON_AUTH_JWKS_URL ??
+    "https://ep-frosty-tooth-b64pu0j7.neonauth.c-2.sa-east-1.aws.neon.tech/neondb/auth/.well-known/jwks.json",
   adminOwnerEmails: parseList(process.env.ADMIN_OWNER_EMAILS, DEFAULT_ADMIN_OWNERS),
   primaryDomain:
     process.env.VITE_PRIMARY_DOMAIN ?? "https://id360.patrickteixeira.com",

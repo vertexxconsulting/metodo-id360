@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ArrowRight, KeyRound, Mail, RefreshCw, ShieldCheck, UserPlus } from "lucide-react";
+import { AlertTriangle, ArrowRight, KeyRound, Mail, RefreshCw, ShieldCheck, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -11,7 +11,8 @@ export default function AdminLogin() {
   const utils = trpc.useUtils();
 
   const [mode, setMode] = useState<"login" | "bootstrap">("login");
-  const [hasAdmin, setHasAdmin] = useState<boolean>(true);
+  const [hasAdmin, setHasAdmin] = useState<boolean | null>(null);
+  const [configError, setConfigError] = useState<string | null>(null);
   const [name, setName] = useState("Patrick Teixeira");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,14 +27,32 @@ export default function AdminLogin() {
 
   useEffect(() => {
     fetch("/api/auth/admin-status", { credentials: "include" })
-      .then((r) => r.json())
-      .then((data: { hasAdmin?: boolean }) => {
+      .then(async (r) => {
+        if (!r.ok) {
+          throw new Error(`Erro ${r.status} ao verificar servidor de autenticação.`);
+        }
+        return r.json() as Promise<{
+          hasAdmin?: boolean;
+          databaseConfigured?: boolean;
+          configError?: string;
+        }>;
+      })
+      .then((data) => {
+        setHasAdmin(Boolean(data.hasAdmin));
+        if (data.configError) {
+          setConfigError(data.configError);
+        }
         if (data.hasAdmin === false) {
-          setHasAdmin(false);
           setMode("bootstrap");
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        setConfigError(
+          err instanceof Error
+            ? err.message
+            : "Não foi possível conectar à API de autenticação."
+        );
+      });
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -64,7 +83,9 @@ export default function AdminLogin() {
       };
 
       if (!response.ok) {
-        const msg = data.error || "Falha na autenticação administrativa.";
+        const msg =
+          data.error ||
+          `Falha na autenticação administrativa (HTTP ${response.status}).`;
         setErrorMsg(msg);
         toast.error(msg);
         return;
@@ -101,15 +122,22 @@ export default function AdminLogin() {
             </div>
             <h1 className="text-2xl font-extrabold text-white tracking-tight">
               {mode === "bootstrap"
-                ? "Configurar Primeiro Administrador"
+                ? "Cadastrar Administrador Master"
                 : "Painel Administrativo ID360"}
             </h1>
             <p className="text-xs text-zinc-300 leading-relaxed">
               {mode === "bootstrap"
-                ? "Nenhum administrador cadastrado ainda. Crie a conta master vinculada ao Neon Auth."
+                ? "Crie sua conta administrativa master vinculada ao Neon Auth para gerenciar compradores, bônus e disparos."
                 : "Acesso exclusivo à gestão do Método ID360, compradores Hotmart, segurança e Resend."}
             </p>
           </div>
+
+          {configError && (
+            <div className="bg-[#3d2914] border border-[#e5cfa3]/40 rounded-xl p-3 text-xs text-amber-100 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-[#d4b475] shrink-0 mt-0.5" />
+              <span>{configError}</span>
+            </div>
+          )}
 
           {errorMsg && (
             <div className="bg-[#3d1720] border border-[#eab8c0]/40 rounded-xl p-3 text-xs text-rose-100">
@@ -153,7 +181,7 @@ export default function AdminLogin() {
 
             <div>
               <label className="block text-xs font-semibold text-zinc-200 mb-1.5">
-                Senha
+                Senha (mínimo 8 caracteres)
               </label>
               <div className="relative">
                 <KeyRound className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -161,7 +189,9 @@ export default function AdminLogin() {
                   type="password"
                   required
                   minLength={8}
-                  autoComplete="current-password"
+                  autoComplete={
+                    mode === "bootstrap" ? "new-password" : "current-password"
+                  }
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
@@ -183,7 +213,7 @@ export default function AdminLogin() {
               ) : mode === "bootstrap" ? (
                 <>
                   <UserPlus className="w-4 h-4" />
-                  <span>Criar Administrador Master</span>
+                  <span>Cadastrar Administrador Master</span>
                 </>
               ) : (
                 <>
@@ -194,21 +224,21 @@ export default function AdminLogin() {
             </button>
           </form>
 
-          {!hasAdmin && (
-            <div className="text-center pt-1">
-              <button
-                type="button"
-                onClick={() =>
-                  setMode((m) => (m === "login" ? "bootstrap" : "login"))
-                }
-                className="text-xs text-[#d4b475] underline cursor-pointer bg-transparent"
-              >
-                {mode === "bootstrap"
-                  ? "Já tenho conta criada no Neon Auth → Fazer Login"
-                  : "Configurar primeiro administrador"}
-              </button>
-            </div>
-          )}
+          <div className="text-center pt-1">
+            <button
+              type="button"
+              onClick={() =>
+                setMode((m) => (m === "login" ? "bootstrap" : "login"))
+              }
+              className="text-xs text-[#d4b475] underline cursor-pointer bg-transparent"
+            >
+              {mode === "bootstrap"
+                ? "Já possui cadastro? Fazer Login"
+                : hasAdmin === false
+                  ? "Primeiro acesso? Cadastrar Administrador Master"
+                  : "Primeiro acesso ou e-mail master? Cadastrar Administrador"}
+            </button>
+          </div>
         </div>
       </div>
 

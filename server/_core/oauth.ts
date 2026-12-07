@@ -1,10 +1,23 @@
 import { COOKIE_NAME, ONE_YEAR_MS } from "../../shared/const";
-import { COOKIE_NAMES } from "../../shared/domains";
+import { ALLOWED_CORS_ORIGINS, COOKIE_NAMES } from "../../shared/domains";
 import type { Express, Request, Response } from "express";
 import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
 import { ENV } from "./env";
 import { sdk } from "./sdk";
+
+function resolveNeonAuthOrigin(req: Request): string {
+  const reqOrigin = typeof req.headers.origin === "string" ? req.headers.origin : "";
+  if (
+    reqOrigin &&
+    (ALLOWED_CORS_ORIGINS.includes(reqOrigin as (typeof ALLOWED_CORS_ORIGINS)[number]) ||
+      reqOrigin.startsWith("http://localhost:") ||
+      reqOrigin.startsWith("http://127.0.0.1:"))
+  ) {
+    return reqOrigin;
+  }
+  return ENV.primaryDomain;
+}
 
 async function callNeonAuthEndpoint(
   path: string,
@@ -15,9 +28,7 @@ async function callNeonAuthEndpoint(
     throw new Error("NEON_AUTH_BASE_URL is not configured");
   }
   const baseUrl = ENV.neonAuthBaseUrl.replace(/\/$/, "");
-  const origin =
-    (typeof req.headers.origin === "string" && req.headers.origin) ||
-    ENV.primaryDomain;
+  const origin = resolveNeonAuthOrigin(req);
 
   const response = await fetch(`${baseUrl}${path}`, {
     method: "POST",
@@ -37,15 +48,33 @@ async function callNeonAuthEndpoint(
 
 export function registerOAuthRoutes(app: Express) {
   app.get("/api/auth/admin-status", async (_req: Request, res: Response) => {
+    if (!ENV.databaseUrl) {
+      res.status(200).json({
+        hasAdmin: false,
+        databaseConfigured: false,
+        neonAuthConfigured: Boolean(ENV.neonAuthBaseUrl),
+        configError:
+          "Variável DATABASE_URL ausente nas Environment Variables do servidor (Vercel).",
+      });
+      return;
+    }
+
     try {
       const adminCount = await db.countAdminUsers();
-      res.json({
+      res.status(200).json({
         hasAdmin: adminCount > 0,
+        databaseConfigured: true,
         neonAuthConfigured: Boolean(ENV.neonAuthBaseUrl),
       });
     } catch (error) {
       console.error("[AdminAuth] Failed to check admin status:", error);
-      res.status(500).json({ hasAdmin: true, neonAuthConfigured: false });
+      res.status(200).json({
+        hasAdmin: false,
+        databaseConfigured: true,
+        neonAuthConfigured: Boolean(ENV.neonAuthBaseUrl),
+        configError:
+          "Não foi possível consultar o banco Neon. Verifique DATABASE_URL e a conexão.",
+      });
     }
   });
 
