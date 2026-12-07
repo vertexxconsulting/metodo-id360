@@ -104,26 +104,22 @@ export default function MethodSection() {
               </ul>
             </div>
 
-            <div className="lg:col-span-5 flex flex-col justify-between bg-[#1a293f] border border-[#896f3d]/60 rounded-xl overflow-hidden shadow-lg">
-              <div className="relative h-56 sm:h-64 w-full bg-[#1a293f]">
+            <div className="lg:col-span-5 w-full max-w-[440px] mx-auto lg:ml-auto flex flex-col bg-[#1a293f] border border-[#896f3d]/60 rounded-xl overflow-hidden shadow-lg">
+              <div className="w-full bg-[#242c30] flex items-center justify-center">
                 <img
                   src="/assets/aistudio/IMG_2435_7de5c15d.PNG"
-                  alt="Auditoria Executiva e Psicoemocional ID360"
-                  className="w-full h-full object-cover object-top"
+                  alt="Patrick Teixeira — Método ID360"
+                  className="w-full h-auto max-h-[520px] object-contain block"
                   referrerPolicy="no-referrer"
                 />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-[#1a293f] via-[#1a293f]/30 to-transparent"
-                />
-                <div className="absolute bottom-3 left-4 right-4">
-                  <div className="text-[10px] font-mono font-semibold text-[#d4b475]">
-                    CALIBRAÇÃO ANTI-MANIPULAÇÃO
-                  </div>
-                  <p className="text-xs sm:text-sm font-semibold text-white mt-0.5">
-                    128 Vetores Analisados · Dossiê PDF + Rota 30-60-90
-                  </p>
+              </div>
+              <div className="px-4 py-3.5 bg-[#1a293f] border-t border-[#896f3d]/40">
+                <div className="text-[10px] font-mono font-semibold text-[#d4b475]">
+                  CALIBRAÇÃO ANTI-MANIPULAÇÃO
                 </div>
+                <p className="text-xs sm:text-sm font-semibold text-white mt-0.5">
+                  128 Vetores Analisados · Dossiê PDF + Rota 30-60-90
+                </p>
               </div>
             </div>
           </div>
