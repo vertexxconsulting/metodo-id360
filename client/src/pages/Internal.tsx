@@ -461,17 +461,17 @@ export default function Internal() {
               Controle acessos vendidos na Hotmart, bloqueios de IP/dispositivo, pedidos de reinício, relatórios 360° e disparos separados do Resend.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
             <button
               type="button"
-              className="secondary-btn"
+              className="secondary-btn whitespace-nowrap"
               onClick={() => setLocation("/")}
             >
               <ArrowLeft size={15} /> Ver Landing Page
             </button>
             <button
               type="button"
-              className="primary-btn"
+              className="primary-btn whitespace-nowrap"
               onClick={() => setShowManualModal(true)}
             >
               <Plus size={15} /> Liberar Acesso Manual

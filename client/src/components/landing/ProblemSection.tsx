@@ -12,13 +12,13 @@ export default function ProblemSection() {
       aria-labelledby="problem-heading"
       className="relative bg-[#1a293f] py-12 lg:py-16 border-b border-[#404751]/70"
     >
-      <div className="max-w-6xl mx-auto px-5">
+      <div className="max-w-[1560px] mx-auto px-6 sm:px-8">
         <motion.div
           initial={false}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-60px" }}
           transition={{ duration: 0.4 }}
-          className="max-w-2xl mb-8 lg:mb-10"
+          className="max-w-3xl mb-8 lg:mb-10"
         >
           <div className="text-[11px] font-mono font-semibold tracking-wider text-[#d4b475] mb-2">
             01 · A DOR INVISÍVEL

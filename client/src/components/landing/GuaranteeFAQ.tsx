@@ -16,7 +16,7 @@ export default function GuaranteeFAQ() {
       aria-labelledby="faq-heading"
       className="relative bg-[#1a293f] py-12 lg:py-16 border-b border-[#404751]/70"
     >
-      <div className="max-w-4xl mx-auto px-5 space-y-12">
+      <div className="max-w-[1360px] mx-auto px-6 sm:px-8 space-y-12">
         <motion.div
           initial={false}
           whileInView={{ opacity: 1, y: 0 }}

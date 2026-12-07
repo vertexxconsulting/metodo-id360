@@ -13,13 +13,13 @@ export default function PricingSection({ checkoutUrl }: { checkoutUrl?: string }
       aria-labelledby="pricing-heading"
       className="relative bg-[#1a293f] py-12 lg:py-16 border-b border-[#404751]/70"
     >
-      <div className="max-w-3xl mx-auto px-5">
+      <div className="max-w-5xl mx-auto px-6 sm:px-8">
         <motion.div
           initial={false}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-60px" }}
           transition={{ duration: 0.4 }}
-          className="text-center max-w-xl mx-auto mb-8"
+          className="text-center max-w-2xl mx-auto mb-8"
         >
           <div className="text-[11px] font-mono font-semibold tracking-wider text-[#d4b475] mb-2">
             06 · INVESTIMENTO & ACESSO IMEDIATO

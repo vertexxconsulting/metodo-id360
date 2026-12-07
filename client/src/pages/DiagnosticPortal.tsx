@@ -754,7 +754,7 @@ export default function DiagnosticPortal({ buyer }: { buyer: BuyerSessionData })
           </div>
         </header>
 
-        <section className="flow-wrap max-w-4xl">
+        <section className="flow-wrap">
           <div className="progress-head">
             <div>
               <span className="section-kicker">Etapa {phase} de 2</span>
@@ -939,7 +939,7 @@ export default function DiagnosticPortal({ buyer }: { buyer: BuyerSessionData })
           </div>
         </header>
 
-        <section className="result-wrap max-w-5xl">
+        <section className="result-wrap">
           <ID360EditorialReports
             mode="stage1_only"
             participantName={data.participant || buyer.buyerName}

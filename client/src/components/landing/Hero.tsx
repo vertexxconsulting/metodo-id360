@@ -35,7 +35,7 @@ export default function Hero() {
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_-15%,rgba(137,111,61,0.22),transparent_70%)]"
       />
 
-      <header className="relative z-20 max-w-6xl mx-auto flex items-center justify-between gap-6 px-5 py-3 border-b border-[#404751]/70">
+      <header className="relative z-20 max-w-[1560px] mx-auto flex items-center justify-between gap-6 px-6 sm:px-8 py-3 border-b border-[#404751]/70">
         <a
           href="#top"
           aria-label="ID360 — Início"
@@ -99,7 +99,7 @@ export default function Hero() {
 
       <div
         id="top"
-        className="relative z-10 max-w-6xl mx-auto px-5 pt-8 pb-12 lg:pt-12 lg:pb-16"
+        className="relative z-10 max-w-[1560px] mx-auto px-6 sm:px-8 pt-8 pb-12 lg:pt-12 lg:pb-16"
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-8 items-center">
           <motion.div
@@ -132,7 +132,7 @@ export default function Hero() {
                 </span>
               </h1>
 
-              <p className="text-sm sm:text-base text-zinc-200 leading-relaxed max-w-xl">
+              <p className="text-sm sm:text-base text-zinc-200 leading-relaxed max-w-2xl">
                 {HERO_COPY.subheadline}
               </p>
             </div>

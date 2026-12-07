@@ -23,7 +23,7 @@ export default function Footer({ supportEmail = "suporte@patrickteixeira.com" }:
   return (
     <>
       <footer className="bg-[#1a293f] pt-10 pb-20 md:pb-10 border-t border-[#404751]">
-        <div className="max-w-6xl mx-auto px-5 flex flex-col gap-6">
+        <div className="max-w-[1560px] mx-auto px-6 sm:px-8 flex flex-col gap-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex flex-col gap-1.5">
               <div className="relative h-8 w-28 overflow-hidden">
