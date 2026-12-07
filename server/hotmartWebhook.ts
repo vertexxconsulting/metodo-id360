@@ -57,27 +57,63 @@ function parseHotmartBody(body: Record<string, unknown>): ParsedHotmartPayload |
     ? (subscription.subscriber as Record<string, unknown>)
     : {}) as Record<string, unknown>;
 
-  const event = String(body.event || purchase.status || "").trim().toUpperCase();
-  const transactionId = String(
-    purchase.transaction || body.transaction || body.id || ""
-  ).trim();
-  const buyerEmail = String(buyer.email || body.email || "")
+  const event = String(body.event || purchase.status || body.status || "")
+    .trim()
+    .toUpperCase();
+
+  const buyerEmail = String(buyer.email || data.email || body.email || "")
     .trim()
     .toLowerCase();
+
+  const rawTransactionId = String(
+    purchase.transaction ||
+      body.transaction ||
+      body.trans ||
+      body.xcod ||
+      body.id ||
+      ""
+  ).trim();
+  const transactionId =
+    rawTransactionId ||
+    (event && buyerEmail ? `HOTMART-TEST-${Date.now()}` : "");
+
+  const fullNameFromParts = [body.first_name, body.last_name]
+    .filter((v) => typeof v === "string" && v.trim())
+    .map((v) => String(v).trim())
+    .join(" ");
+
   const buyerName = String(
-    buyer.name || body.name || buyerEmail.split("@")[0] || "Participante ID360"
+    buyer.name ||
+      data.name ||
+      body.name ||
+      fullNameFromParts ||
+      buyerEmail.split("@")[0] ||
+      "Participante ID360"
   ).trim();
 
   if (!event || !transactionId || !buyerEmail) {
     return null;
   }
 
+  const localPhone =
+    body.phone_local_code && body.phone_number
+      ? `${String(body.phone_local_code).trim()}${String(body.phone_number).trim()}`
+      : "";
   const phoneRaw =
-    buyer.checkout_phone || buyer.phone || body.phone || body.phone_number || "";
+    buyer.checkout_phone ||
+    buyer.phone ||
+    localPhone ||
+    body.phone ||
+    body.phone_number ||
+    "";
   const docRaw = buyer.document || body.doc || "";
   const productName = String(product.name || body.prod_name || "Diagnóstico ID360").trim();
-  const subscriberCode = subscriber.code ? String(subscriber.code) : null;
-  const hottok = String(body.hottok || "");
+  const subscriberCode = subscriber.code
+    ? String(subscriber.code)
+    : body.subscriber_code
+      ? String(body.subscriber_code)
+      : null;
+  const hottok = String(body.hottok || data.hottok || "");
 
   return {
     event,
@@ -92,7 +128,12 @@ function parseHotmartBody(body: Record<string, unknown>): ParsedHotmartPayload |
   };
 }
 
-const APPROVAL_EVENTS = new Set(["PURCHASE_APPROVED", "PURCHASE_COMPLETE", "APPROVED", "COMPLETED"]);
+const APPROVAL_EVENTS = new Set([
+  "PURCHASE_APPROVED",
+  "PURCHASE_COMPLETE",
+  "APPROVED",
+  "COMPLETED",
+]);
 const REVOCATION_EVENTS = new Set([
   "PURCHASE_REFUNDED",
   "PURCHASE_CANCELED",
@@ -104,6 +145,15 @@ const REVOCATION_EVENTS = new Set([
 ]);
 
 export function registerHotmartWebhookRoute(app: Express) {
+  app.get("/api/webhooks/hotmart", (_req: Request, res: Response) => {
+    res.status(200).json({
+      ok: true,
+      status: "online",
+      endpoint: "/api/webhooks/hotmart",
+      versions: ["2.0", "1.0"],
+    });
+  });
+
   app.post("/api/webhooks/hotmart", async (req: Request, res: Response) => {
     const ipAddress = extractClientIp(req);
     const userAgent = extractUserAgent(req);
@@ -114,7 +164,7 @@ export function registerHotmartWebhookRoute(app: Express) {
 
     const parsed = parseHotmartBody(body);
     const headerHottok = String(req.headers["x-hotmart-hottok"] || "");
-    const providedHottok = headerHottok || parsed?.hottok || "";
+    const providedHottok = headerHottok || parsed?.hottok || String(body.hottok || "");
 
     if (ENV.hotmartHottok) {
       if (
@@ -128,7 +178,7 @@ export function registerHotmartWebhookRoute(app: Express) {
           severity: "CRITICAL",
           ipAddress,
           userAgent,
-          detailsJson: JSON.stringify({ event: parsed?.event || "unknown" }),
+          detailsJson: JSON.stringify({ event: parsed?.event || String(body.event || "unknown") }),
         });
         res.status(401).json({ ok: false, error: "Invalid Hotmart hottok" });
         return;
@@ -136,6 +186,22 @@ export function registerHotmartWebhookRoute(app: Express) {
     }
 
     if (!parsed) {
+      if (body.event || body.status || providedHottok) {
+        await insertSecurityAuditLog({
+          buyerAccessId: null,
+          emailAttempted: "hotmart-test-ping",
+          eventType: "HOTMART_TEST_PING",
+          severity: "INFO",
+          ipAddress,
+          userAgent,
+          detailsJson: JSON.stringify({
+            event: body.event || body.status || "PING",
+            hasHottok: Boolean(providedHottok),
+          }),
+        });
+        res.status(200).json({ ok: true, receivedTestPing: true });
+        return;
+      }
       res.status(400).json({
         ok: false,
         error: "Invalid Hotmart payload: event, transaction and buyer email are required",

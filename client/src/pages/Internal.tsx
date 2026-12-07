@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Copy,
   Database,
+  Download,
   Eye,
   FileJson,
   FileText,
@@ -20,6 +21,7 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
+  Search,
   Send,
   ShieldAlert,
   ShieldCheck,
@@ -125,6 +127,252 @@ const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
   },
 };
 
+interface RevealedBuyerCredential {
+  buyerName: string;
+  email: string;
+  phone?: string | null;
+  transactionId: string;
+  password: string;
+  emailStatus?: "SENT" | "SIMULATED_NO_API_KEY" | "FAILED" | "SKIPPED";
+}
+
+interface BatchParsedBuyerItem {
+  buyerName: string;
+  buyerEmail: string;
+  buyerPhone?: string;
+  transactionId?: string;
+}
+
+function buildDirectPortalLink(portalDomain: string, email: string) {
+  const cleanDomain = (portalDomain || "https://id360.patrickteixeira.com").replace(/\/$/, "");
+  return `${cleanDomain}/acesso?email=${encodeURIComponent(email.trim().toLowerCase())}`;
+}
+
+function buildAccessMessage(params: {
+  buyerName: string;
+  buyerEmail: string;
+  password: string;
+  portalDomain: string;
+}) {
+  const firstName = params.buyerName.trim().split(/\s+/)[0] || "Participante";
+  const link = buildDirectPortalLink(params.portalDomain, params.buyerEmail);
+  return [
+    `Olá, ${firstName}! Seu acesso exclusivo ao *Diagnóstico ID360* foi liberado.`,
+    "",
+    `🔗 *Link de acesso:* ${link}`,
+    `📧 *E-mail:* ${params.buyerEmail}`,
+    `🔑 *Senha única:* ${params.password}`,
+    "",
+    "⚠️ Importante: a licença é individual (fica vinculada ao seu primeiro IP e dispositivo utilizados no login).",
+  ].join("\n");
+}
+
+function buildWhatsAppShareUrl(phone: string | null | undefined, message: string) {
+  const digits = (phone || "").replace(/\D/g, "");
+  if (digits.length >= 10) {
+    const normalized =
+      digits.length === 10 || digits.length === 11 ? `55${digits}` : digits;
+    return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
+  }
+  return `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+}
+
+function formatEmailDeliveryBadge(
+  status?: RevealedBuyerCredential["emailStatus"]
+) {
+  switch (status) {
+    case "SENT":
+      return {
+        label: "E-mail enviado via Resend",
+        cls: "bg-[#e8f4ee] text-[#1f5f3b] border-[#b7dfc9]",
+      };
+    case "SIMULATED_NO_API_KEY":
+      return {
+        label: "Sem API Resend — envie pelo WhatsApp",
+        cls: "bg-amber-100 text-amber-900 border-amber-300",
+      };
+    case "FAILED":
+      return {
+        label: "Falha no e-mail — envie pelo WhatsApp",
+        cls: "bg-[#fbe9eb] text-[#8c1d2e] border-[#eab8c0]",
+      };
+    default:
+      return {
+        label: "Gerada para envio manual",
+        cls: "bg-[#404751] text-[#e5cfa3] border-[#896f3d]/50",
+      };
+  }
+}
+
+function parseCsvLine(line: string, delimiter: string): string[] {
+  const cols: string[] = [];
+  let current = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === delimiter && !inQuotes) {
+      cols.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  cols.push(current.trim());
+  return cols;
+}
+
+function parseBatchBuyersInput(raw: string): BatchParsedBuyerItem[] {
+  const lines = raw
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return [];
+
+  const first = lines[0];
+  const counts = [
+    { d: ";", n: (first.match(/;/g) || []).length },
+    { d: "\t", n: (first.match(/\t/g) || []).length },
+    { d: ",", n: (first.match(/,/g) || []).length },
+  ].sort((a, b) => b.n - a.n);
+  const delimiter = counts[0].n > 0 ? counts[0].d : ";";
+
+  const firstCols = parseCsvLine(first, delimiter).map((c) =>
+    c
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+  );
+
+  const hasHeader =
+    !firstCols.some((c) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c)) &&
+    firstCols.some(
+      (c) =>
+        c.includes("email") ||
+        c.includes("e-mail") ||
+        c.includes("nome") ||
+        c.includes("comprador") ||
+        c.includes("transac")
+    );
+
+  const findIdx = (predicates: string[]) =>
+    firstCols.findIndex((h) => predicates.some((p) => h.includes(p)));
+
+  const nameCol = hasHeader ? findIdx(["nome", "comprador", "cliente", "name"]) : -1;
+  const emailCol = hasHeader ? findIdx(["e-mail", "email"]) : -1;
+  const dddCol = hasHeader ? findIdx(["ddd"]) : -1;
+  const phoneCol = hasHeader
+    ? findIdx(["whatsapp", "celular", "telefone", "fone", "phone"])
+    : -1;
+  const txCol = hasHeader
+    ? findIdx(["transac", "codigo da transacao", "transaction", "pedido", "cod"])
+    : -1;
+
+  const startIdx = hasHeader ? 1 : 0;
+  const deduped = new Map<string, BatchParsedBuyerItem>();
+
+  for (let i = startIdx; i < lines.length; i++) {
+    const cols = parseCsvLine(lines[i], delimiter);
+    if (cols.length === 0) continue;
+
+    let email = "";
+    if (emailCol >= 0 && cols[emailCol]) {
+      email = cols[emailCol].trim().toLowerCase();
+    } else {
+      const detectedEmail = cols.find((c) =>
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.trim())
+      );
+      email = detectedEmail ? detectedEmail.trim().toLowerCase() : "";
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue;
+
+    let name = nameCol >= 0 ? (cols[nameCol] || "").trim() : "";
+    if (!name && !hasHeader) {
+      const emailIdxInCols = cols.findIndex(
+        (c) => c.trim().toLowerCase() === email
+      );
+      if (emailIdxInCols > 0) name = cols[0].trim();
+    }
+    if (!name || name.toLowerCase() === email) {
+      name = email.split("@")[0];
+    }
+
+    let phone = "";
+    if (phoneCol >= 0 && cols[phoneCol]) {
+      const ddd = dddCol >= 0 && cols[dddCol] ? cols[dddCol].trim() : "";
+      phone = ddd && !cols[phoneCol].includes(ddd)
+        ? `${ddd}${cols[phoneCol].trim()}`
+        : cols[phoneCol].trim();
+    } else if (!hasHeader) {
+      const emailIdxInCols = cols.findIndex(
+        (c) => c.trim().toLowerCase() === email
+      );
+      const afterEmail = cols[emailIdxInCols + 1]?.trim() || "";
+      if (afterEmail && /\d{8,}/.test(afterEmail.replace(/\D/g, ""))) {
+        phone = afterEmail;
+      }
+    }
+
+    let tx = txCol >= 0 && cols[txCol] ? cols[txCol].trim() : "";
+    if (!tx && !hasHeader) {
+      const txCandidate = cols.find((c) => /^HP\d+/i.test(c.trim()));
+      if (txCandidate) tx = txCandidate.trim();
+    }
+
+    const dedupeKey = tx ? `${email}::${tx}` : email;
+    deduped.set(dedupeKey, {
+      buyerName: name.slice(0, 200),
+      buyerEmail: email.slice(0, 320),
+      buyerPhone: phone ? phone.slice(0, 64) : undefined,
+      transactionId: tx ? tx.slice(0, 128) : undefined,
+    });
+  }
+
+  return Array.from(deduped.values());
+}
+
+function exportGeneratedCredentialsCsv(
+  items: RevealedBuyerCredential[],
+  portalDomain: string
+) {
+  const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const header = [
+    "Nome",
+    "E-mail",
+    "WhatsApp",
+    "Transação",
+    "Senha",
+    "Link Direto",
+    "Status E-mail",
+  ].join(";");
+  const rows = items.map((it) =>
+    [
+      esc(it.buyerName),
+      esc(it.email),
+      esc(it.phone || ""),
+      esc(it.transactionId),
+      esc(it.password),
+      esc(buildDirectPortalLink(portalDomain, it.email)),
+      esc(it.emailStatus || "SKIPPED"),
+    ].join(";")
+  );
+  const csv = `\uFEFF${[header, ...rows].join("\n")}`;
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `acessos-id360-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export default function Internal() {
   const [, setLocation] = useLocation();
   const { user, loading, logout } = useAuth();
@@ -143,16 +391,24 @@ export default function Internal() {
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Manual Buyer Modal
+  // Manual Buyer Center & Modal
   const [showManualModal, setShowManualModal] = useState(false);
+  const [manualMode, setManualMode] = useState<"single" | "batch">("single");
   const [manualName, setManualName] = useState("");
   const [manualEmail, setManualEmail] = useState("");
   const [manualPhone, setManualPhone] = useState("");
+  const [manualTransactionId, setManualTransactionId] = useState("");
+  const [manualCustomPassword, setManualCustomPassword] = useState("");
   const [manualSendEmails, setManualSendEmails] = useState(true);
-  const [revealedCredential, setRevealedCredential] = useState<{
-    email: string;
-    password: string;
-  } | null>(null);
+  const [batchText, setBatchText] = useState("");
+  const [batchSendEmails, setBatchSendEmails] = useState(true);
+  const batchFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [buyerSearch, setBuyerSearch] = useState("");
+  const [revealedCredential, setRevealedCredential] =
+    useState<RevealedBuyerCredential | null>(null);
+  const [batchRevealedCredentials, setBatchRevealedCredentials] = useState<
+    RevealedBuyerCredential[]
+  >([]);
 
   // Queries
   const overviewQuery = trpc.admin.overview.useQuery(undefined, { enabled: isAdmin });
@@ -232,17 +488,46 @@ export default function Internal() {
 
   // Mutations
   const createManualBuyer = trpc.admin.createManualBuyer.useMutation({
-    onSuccess: async (res, vars) => {
+    onSuccess: async (res) => {
       setShowManualModal(false);
       setRevealedCredential({
-        email: vars.buyerEmail,
+        buyerName: res.buyerName,
+        email: res.buyerEmail,
+        phone: res.buyerPhone,
+        transactionId: res.transactionId,
         password: res.generatedPassword,
+        emailStatus: res.emailStatus,
       });
       setManualName("");
       setManualEmail("");
       setManualPhone("");
+      setManualTransactionId("");
+      setManualCustomPassword("");
       await refreshAll();
-      toast.success("Acesso criado e senha aleatória gerada!");
+      toast.success(
+        res.emailStatus === "SENT"
+          ? "Acesso liberado e credenciais enviadas por e-mail!"
+          : "Acesso liberado! Use o botão do WhatsApp ou Copiar Mensagem acima."
+      );
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const createManualBuyersBatch = trpc.admin.createManualBuyersBatch.useMutation({
+    onSuccess: async (res) => {
+      setBatchRevealedCredentials(
+        res.results.map((r) => ({
+          buyerName: r.buyerName,
+          email: r.buyerEmail,
+          phone: r.buyerPhone,
+          transactionId: r.transactionId,
+          password: r.generatedPassword,
+          emailStatus: r.emailStatus,
+        }))
+      );
+      setBatchText("");
+      await refreshAll();
+      toast.success(`${res.count} acesso(s) liberado(s) em lote com sucesso!`);
     },
     onError: (err) => toast.error(err.message),
   });
@@ -265,8 +550,20 @@ export default function Internal() {
 
   const regeneratePassword = trpc.admin.regenerateBuyerPassword.useMutation({
     onSuccess: async (res) => {
+      setRevealedCredential({
+        buyerName: res.buyerName,
+        email: res.buyerEmail,
+        phone: res.buyerPhone,
+        transactionId: res.transactionId,
+        password: res.generatedPassword,
+        emailStatus: res.emailStatus,
+      });
       await refreshAll();
-      toast.success(`Nova senha gerada e enviada: ${res.generatedPassword}`);
+      toast.success(
+        res.emailStatus === "SENT"
+          ? `Nova senha gerada e enviada para ${res.buyerEmail}`
+          : `Nova senha gerada: ${res.generatedPassword}`
+      );
     },
     onError: (err) => toast.error(err.message),
   });
@@ -413,6 +710,44 @@ export default function Internal() {
     );
   }, [previewData]);
 
+  const parsedBatchItems = useMemo(
+    () => parseBatchBuyersInput(batchText),
+    [batchText]
+  );
+
+  const filteredBuyers = useMemo(() => {
+    const list = buyersQuery.data || [];
+    const q = buyerSearch.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (b) =>
+        b.buyerName.toLowerCase().includes(q) ||
+        b.buyerEmail.toLowerCase().includes(q) ||
+        (b.buyerPhone || "").toLowerCase().includes(q) ||
+        b.hotmartTransactionId.toLowerCase().includes(q)
+    );
+  }, [buyersQuery.data, buyerSearch]);
+
+  const handleBatchFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = String(reader.result || "");
+      const parsed = parseBatchBuyersInput(content);
+      setBatchText(content);
+      if (parsed.length > 0) {
+        toast.success(`${parsed.length} comprador(es) detectado(s) no arquivo!`);
+      } else {
+        toast.error(
+          "Não encontramos e-mails válidos nesse arquivo. Confira se há colunas de Nome e E-mail."
+        );
+      }
+    };
+    reader.readAsText(file, "UTF-8");
+    if (batchFileInputRef.current) batchFileInputRef.current.value = "";
+  };
+
   if (loading) {
     return (
       <main className="app-shell internal-shell">
@@ -503,40 +838,209 @@ export default function Internal() {
           </div>
         </div>
 
-        {/* Revealed Credential Banner */}
-        {revealedCredential && (
-          <div className="no-print mt-5 p-4 rounded-2xl bg-[#1a293f] text-white border-2 border-[#896f3d] flex flex-wrap items-center justify-between gap-3">
-            <div className="text-xs sm:text-sm space-y-1">
-              <div className="text-[#d4b475] font-mono font-bold uppercase text-[11px]">
-                CREDENCIAL GERADA COM SUCESSO
+        {/* Revealed Credential Banner (Single) */}
+        {revealedCredential && (() => {
+          const emailBadge = formatEmailDeliveryBadge(revealedCredential.emailStatus);
+          const accessMessage = buildAccessMessage({
+            buyerName: revealedCredential.buyerName,
+            buyerEmail: revealedCredential.email,
+            password: revealedCredential.password,
+            portalDomain: formSettings.primaryDomain,
+          });
+          const directLink = buildDirectPortalLink(
+            formSettings.primaryDomain,
+            revealedCredential.email
+          );
+          const whatsappUrl = buildWhatsAppShareUrl(
+            revealedCredential.phone,
+            accessMessage
+          );
+
+          return (
+            <div className="no-print mt-5 p-5 rounded-2xl bg-[#1a293f] text-white border-2 border-[#896f3d] space-y-3 shadow-lg">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[#d4b475] font-mono font-bold uppercase text-[11px]">
+                      ACESSO LIBERADO COM SUCESSO
+                    </span>
+                    <span
+                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${emailBadge.cls}`}
+                    >
+                      {emailBadge.label}
+                    </span>
+                  </div>
+                  <div className="text-sm">
+                    <strong>{revealedCredential.buyerName}</strong>{" "}
+                    <span className="text-zinc-300">
+                      ({revealedCredential.email})
+                    </span>
+                    <span className="ml-2 font-mono text-[11px] text-[#e5cfa3]">
+                      · Pedido: {revealedCredential.transactionId}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRevealedCredential(null)}
+                  className="p-1.5 text-zinc-300 hover:text-white cursor-pointer"
+                  aria-label="Fechar aviso"
+                >
+                  <X size={17} />
+                </button>
               </div>
-              <div>
-                E-mail: <strong>{revealedCredential.email}</strong> · Senha:{" "}
-                <code className="bg-[#404751] px-2.5 py-1 rounded font-mono text-white">
-                  {revealedCredential.password}
-                </code>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 bg-[#101a29] border border-[#404751] rounded-xl p-3.5 text-xs">
+                <div>
+                  <span className="text-zinc-400 block mb-1">Senha Exclusiva Gerada</span>
+                  <code className="inline-block bg-[#404751] px-3 py-1 rounded-md font-mono text-sm font-bold text-white tracking-wider">
+                    {revealedCredential.password}
+                  </code>
+                </div>
+                <div>
+                  <span className="text-zinc-400 block mb-1">Link Direto do Portal (e-mail já preenchido)</span>
+                  <code className="block text-[#e5cfa3] font-mono text-[11px] break-all">
+                    {directLink}
+                  </code>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3.5 py-2 rounded-lg bg-[#1f7a4c] hover:bg-[#19633d] text-white text-xs font-bold flex items-center gap-1.5 no-underline"
+                >
+                  <MessageCircle size={14} /> Enviar pelo WhatsApp
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(accessMessage);
+                    toast.success("Mensagem completa com link, e-mail e senha copiada!");
+                  }}
+                  className="px-3.5 py-2 rounded-lg bg-[#896f3d] hover:bg-[#a08249] text-white text-xs font-bold cursor-pointer flex items-center gap-1.5"
+                >
+                  <Copy size={13} /> Copiar Mensagem Completa
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(revealedCredential.password);
+                    toast.success("Senha copiada!");
+                  }}
+                  className="px-3.5 py-2 rounded-lg bg-[#404751] hover:bg-[#525b68] text-white text-xs font-bold cursor-pointer flex items-center gap-1.5"
+                >
+                  <KeyRound size={13} /> Copiar Só Senha
+                </button>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(
-                    `Portal: ${formSettings.primaryDomain}/acesso\nE-mail: ${revealedCredential.email}\nSenha: ${revealedCredential.password}`
-                  );
-                  toast.success("Dados copiados!");
-                }}
-                className="px-3 py-1.5 rounded-lg bg-[#896f3d] text-white text-xs font-bold cursor-pointer flex items-center gap-1.5"
-              >
-                <Copy size={13} /> Copiar Acesso
-              </button>
-              <button
-                type="button"
-                onClick={() => setRevealedCredential(null)}
-                className="p-1.5 text-zinc-300 hover:text-white cursor-pointer"
-              >
-                <X size={16} />
-              </button>
+          );
+        })()}
+
+        {/* Revealed Batch Credentials Banner */}
+        {batchRevealedCredentials.length > 0 && (
+          <div className="no-print mt-5 p-5 rounded-2xl bg-[#1a293f] text-white border-2 border-[#896f3d] space-y-4 shadow-lg">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[#d4b475] font-mono font-bold uppercase text-[11px]">
+                  LIBERAÇÃO EM LOTE CONCLUÍDA
+                </div>
+                <strong className="text-base text-white">
+                  {batchRevealedCredentials.length} acesso(s) liberado(s) com senhas individuais
+                </strong>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    exportGeneratedCredentialsCsv(
+                      batchRevealedCredentials,
+                      formSettings.primaryDomain
+                    );
+                    toast.success("Planilha CSV com todas as senhas baixada!");
+                  }}
+                  className="px-3.5 py-2 rounded-lg bg-[#896f3d] hover:bg-[#a08249] text-white text-xs font-bold cursor-pointer flex items-center gap-1.5"
+                >
+                  <Download size={14} /> Baixar CSV com Senhas
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBatchRevealedCredentials([])}
+                  className="p-1.5 text-zinc-300 hover:text-white cursor-pointer"
+                  aria-label="Fechar lote"
+                >
+                  <X size={17} />
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto bg-[#101a29] border border-[#404751] rounded-xl">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#404751] text-[#d4b475] font-mono text-[11px]">
+                    <th className="p-2.5">Comprador</th>
+                    <th className="p-2.5">E-mail</th>
+                    <th className="p-2.5">Transação</th>
+                    <th className="p-2.5">Senha Única</th>
+                    <th className="p-2.5">E-mail (Resend)</th>
+                    <th className="p-2.5 text-right">Envio Rápido</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#404751]/60">
+                  {batchRevealedCredentials.map((item, idx) => {
+                    const msg = buildAccessMessage({
+                      buyerName: item.buyerName,
+                      buyerEmail: item.email,
+                      password: item.password,
+                      portalDomain: formSettings.primaryDomain,
+                    });
+                    const badge = formatEmailDeliveryBadge(item.emailStatus);
+                    return (
+                      <tr key={`${item.email}-${idx}`}>
+                        <td className="p-2.5 font-semibold text-white">{item.buyerName}</td>
+                        <td className="p-2.5 text-zinc-300">{item.email}</td>
+                        <td className="p-2.5 font-mono text-[11px] text-[#e5cfa3]">
+                          {item.transactionId}
+                        </td>
+                        <td className="p-2.5">
+                          <code className="bg-[#404751] px-2 py-0.5 rounded font-mono text-white font-bold">
+                            {item.password}
+                          </code>
+                        </td>
+                        <td className="p-2.5">
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${badge.cls}`}>
+                            {badge.label}
+                          </span>
+                        </td>
+                        <td className="p-2.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <a
+                              href={buildWhatsAppShareUrl(item.phone, msg)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-2.5 py-1 rounded bg-[#1f7a4c] hover:bg-[#19633d] text-white text-[11px] font-bold inline-flex items-center gap-1 no-underline"
+                            >
+                              <MessageCircle size={12} /> WhatsApp
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(msg);
+                                toast.success(`Mensagem de ${item.buyerName} copiada!`);
+                              }}
+                              className="px-2.5 py-1 rounded bg-[#404751] hover:bg-[#525b68] text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                            >
+                              <Copy size={12} /> Copiar
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
@@ -584,8 +1088,209 @@ export default function Internal() {
             TAB 1: BUYERS & LICENSES
            ========================================================= */}
         {activeTab === "buyers" && (
-          <div className="mt-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="mt-6 space-y-6">
+            {/* Manual Release Center (No Webhook Required) */}
+            <div className="bg-white border-2 border-[#896f3d]/55 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+              <input
+                ref={batchFileInputRef}
+                type="file"
+                accept=".csv,.txt,text/csv,text/plain"
+                className="hidden"
+                onChange={handleBatchFileImport}
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#e6eaef]">
+                <div>
+                  <span className="section-kicker">
+                    <KeyRound size={13} /> Liberação Direta sem Webhook
+                  </span>
+                  <h2 className="text-lg sm:text-xl font-extrabold text-[#1a293f] mt-1">
+                    Central de Liberação Manual (Individual ou Lote Hotmart)
+                  </h2>
+                  <p className="text-xs text-[#404751] m-0 mt-1">
+                    Cadastre compradores aprovados na Hotmart na hora. O sistema gera a senha exclusiva, mostra o link pronto para enviar no WhatsApp e opcionalmente dispara o e-mail pelo Resend.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 bg-[#f8f9fb] p-1 rounded-xl border border-[#dce1e7]">
+                  <button
+                    type="button"
+                    onClick={() => setManualMode("single")}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                      manualMode === "single"
+                        ? "bg-[#1a293f] text-white"
+                        : "text-[#404751] hover:text-[#1a293f]"
+                    }`}
+                  >
+                    Individual (1 Comprador)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setManualMode("batch")}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                      manualMode === "batch"
+                        ? "bg-[#1a293f] text-white"
+                        : "text-[#404751] hover:text-[#1a293f]"
+                    }`}
+                  >
+                    Em Lote / CSV da Hotmart
+                  </button>
+                </div>
+              </div>
+
+              {manualMode === "single" ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
+                    <label className="field-label lg:col-span-1">
+                      <span>Nome do comprador <b>*</b></span>
+                      <input
+                        value={manualName}
+                        onChange={(e) => setManualName(e.target.value)}
+                        placeholder="Nome completo"
+                      />
+                    </label>
+                    <label className="field-label lg:col-span-1">
+                      <span>E-mail da compra <b>*</b></span>
+                      <input
+                        type="email"
+                        value={manualEmail}
+                        onChange={(e) => setManualEmail(e.target.value)}
+                        placeholder="comprador@email.com"
+                      />
+                    </label>
+                    <label className="field-label lg:col-span-1">
+                      <span>WhatsApp (opcional)</span>
+                      <input
+                        value={manualPhone}
+                        onChange={(e) => setManualPhone(e.target.value)}
+                        placeholder="(41) 99999-9999"
+                      />
+                    </label>
+                    <label className="field-label lg:col-span-1">
+                      <span>Transação Hotmart HP... (opcional)</span>
+                      <input
+                        value={manualTransactionId}
+                        onChange={(e) => setManualTransactionId(e.target.value)}
+                        placeholder="Ex.: HP1234567890"
+                      />
+                    </label>
+                    <label className="field-label lg:col-span-1">
+                      <span>Senha personalizada (opcional)</span>
+                      <input
+                        value={manualCustomPassword}
+                        onChange={(e) => setManualCustomPassword(e.target.value)}
+                        placeholder="Em branco = aleatória"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <label className="flex items-center gap-2 text-xs text-[#404751] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={manualSendEmails}
+                        onChange={(e) => setManualSendEmails(e.target.checked)}
+                        className="accent-[#896f3d]"
+                      />
+                      <span>
+                        Enviar também e-mails de Boas-vindas + Senha pelo Resend (o cartão de WhatsApp e Cópia sempre aparece após liberar)
+                      </span>
+                    </label>
+
+                    <button
+                      type="button"
+                      disabled={
+                        !manualName.trim() ||
+                        !manualEmail.trim() ||
+                        createManualBuyer.isPending
+                      }
+                      onClick={() =>
+                        createManualBuyer.mutate({
+                          buyerName: manualName.trim(),
+                          buyerEmail: manualEmail.trim(),
+                          buyerPhone: manualPhone.trim() || undefined,
+                          transactionId: manualTransactionId.trim() || undefined,
+                          customPassword: manualCustomPassword.trim() || undefined,
+                          sendEmails: manualSendEmails,
+                        })
+                      }
+                      className="primary-btn whitespace-nowrap"
+                    >
+                      <KeyRound size={15} />
+                      <span>
+                        {createManualBuyer.isPending
+                          ? "Liberando..."
+                          : "Liberar Acesso & Gerar Senha"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-xs text-[#404751] m-0 leading-relaxed max-w-3xl">
+                      Exporte o relatório de vendas da Hotmart em <strong>.CSV</strong> e importe aqui, ou cole uma lista abaixo no formato <code>Nome; E-mail; WhatsApp; Transação</code> (um comprador por linha). Cada comprador receberá sua própria senha aleatória.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => batchFileInputRef.current?.click()}
+                      className="secondary-btn !min-h-[38px] whitespace-nowrap"
+                    >
+                      <Upload size={14} /> Importar CSV da Hotmart
+                    </button>
+                  </div>
+
+                  <textarea
+                    rows={5}
+                    value={batchText}
+                    onChange={(e) => setBatchText(e.target.value)}
+                    placeholder={`João Silva; joao@empresa.com; 41999998888; HP123456789\nMaria Oliveira; maria@empresa.com; 11988887777; HP987654321`}
+                    className="w-full bg-[#f8f9fb] border border-[#cbd2db] rounded-xl p-3.5 font-mono text-xs text-[#1a293f] focus:outline-none focus:border-[#896f3d]"
+                  />
+
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-4">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#faf7f0] text-[#896f3d] border border-[#e2d5be]">
+                        {parsedBatchItems.length} comprador(es) reconhecido(s)
+                      </span>
+                      <label className="flex items-center gap-2 text-xs text-[#404751] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={batchSendEmails}
+                          onChange={(e) => setBatchSendEmails(e.target.checked)}
+                          className="accent-[#896f3d]"
+                        />
+                        <span>Disparar e-mails pelo Resend para todos do lote</span>
+                      </label>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={
+                        parsedBatchItems.length === 0 ||
+                        createManualBuyersBatch.isPending
+                      }
+                      onClick={() =>
+                        createManualBuyersBatch.mutate({
+                          items: parsedBatchItems.slice(0, 100),
+                          sendEmails: batchSendEmails,
+                        })
+                      }
+                      className="primary-btn whitespace-nowrap"
+                    >
+                      <Users size={15} />
+                      <span>
+                        {createManualBuyersBatch.isPending
+                          ? "Liberando lote..."
+                          : `Liberar Todos em Lote (${Math.min(parsedBatchItems.length, 100)})`}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <span className="section-kicker">Controle Hotmart & Licenças</span>
                 <h2 className="text-xl font-extrabold text-[#1a293f] mt-1">
@@ -593,6 +1298,19 @@ export default function Internal() {
                 </h2>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search
+                    size={14}
+                    className="text-[#646d7a] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  />
+                  <input
+                    type="text"
+                    value={buyerSearch}
+                    onChange={(e) => setBuyerSearch(e.target.value)}
+                    placeholder="Buscar nome, e-mail ou pedido..."
+                    className="bg-white border border-[#cbd2db] rounded-lg pl-8 pr-3 py-1.5 text-xs text-[#1a293f] w-60 focus:outline-none focus:border-[#896f3d]"
+                  />
+                </div>
                 <button
                   type="button"
                   disabled={runAbandonedRecovery.isPending}
@@ -620,13 +1338,21 @@ export default function Internal() {
                 <div>
                   <b>Nenhum comprador registrado ainda.</b>
                   <p>
-                    Quando uma compra for aprovada na Hotmart (ou liberada manualmente), o acesso com senha aleatória aparecerá aqui.
+                    Use a Central de Liberação Manual acima para cadastrar compradores na hora ou aguarde compras aprovadas na Hotmart.
                   </p>
+                </div>
+              </div>
+            ) : !filteredBuyers.length ? (
+              <div className="empty-panel">
+                <Search size={20} />
+                <div>
+                  <b>Nenhum comprador encontrado para "{buyerSearch}".</b>
+                  <p>Limpe a busca para visualizar todas as licenças cadastradas.</p>
                 </div>
               </div>
             ) : (
               <div className="space-y-3">
-                {buyersQuery.data.map((b) => {
+                {filteredBuyers.map((b) => {
                   const badge = STATUS_BADGE[b.accessStatus] || STATUS_BADGE.ACTIVE;
                   return (
                     <article
@@ -731,6 +1457,19 @@ export default function Internal() {
                           className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-[#cbd2db] text-[#1a293f] hover:border-[#896f3d] cursor-pointer flex items-center gap-1.5"
                         >
                           <Unlock size={13} /> Liberar Novo IP / Dispositivo
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            regeneratePassword.mutate({
+                              buyerAccessId: b.id,
+                              sendEmail: false,
+                            })
+                          }
+                          disabled={regeneratePassword.isPending}
+                          className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#faf7f0] border border-[#896f3d] text-[#1a293f] hover:bg-[#f1e7d2] cursor-pointer flex items-center gap-1.5"
+                        >
+                          <MessageCircle size={13} className="text-[#896f3d]" /> Gerar Senha (WhatsApp / Copiar)
                         </button>
                         <button
                           type="button"
@@ -1658,6 +2397,24 @@ export default function Internal() {
                   placeholder="(00) 00000-0000"
                 />
               </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="field-label">
+                  <span>Transação Hotmart HP...</span>
+                  <input
+                    value={manualTransactionId}
+                    onChange={(e) => setManualTransactionId(e.target.value)}
+                    placeholder="Opcional"
+                  />
+                </label>
+                <label className="field-label">
+                  <span>Senha personalizada</span>
+                  <input
+                    value={manualCustomPassword}
+                    onChange={(e) => setManualCustomPassword(e.target.value)}
+                    placeholder="Em branco = aleatória"
+                  />
+                </label>
+              </div>
               <label className="flex items-center gap-2 text-xs text-[#404751] cursor-pointer pt-1">
                 <input
                   type="checkbox"
@@ -1689,6 +2446,8 @@ export default function Internal() {
                     buyerName: manualName.trim(),
                     buyerEmail: manualEmail.trim(),
                     buyerPhone: manualPhone.trim() || undefined,
+                    transactionId: manualTransactionId.trim() || undefined,
+                    customPassword: manualCustomPassword.trim() || undefined,
                     sendEmails: manualSendEmails,
                   })
                 }

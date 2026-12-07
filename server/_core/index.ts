@@ -55,7 +55,7 @@ export function createApp(): Express {
       res.setHeader("Access-Control-Allow-Credentials", "true");
       res.setHeader(
         "Access-Control-Allow-Headers",
-        "Content-Type, Authorization, x-id360-device"
+        "Content-Type, Authorization, x-id360-device, x-hotmart-hottok"
       );
       res.setHeader(
         "Access-Control-Allow-Methods",

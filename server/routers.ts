@@ -13,6 +13,7 @@ import {
   getAdminOverviewStats,
   getAppSettings,
   getBuyerAccessById,
+  getBuyerAccessByTransactionId,
   getBuyerAccessesByEmail,
   insertLead,
   insertSecurityAuditLog,
@@ -783,60 +784,215 @@ export const appRouter = router({
           buyerName: z.string().min(2).max(200),
           buyerEmail: z.string().email().max(320),
           buyerPhone: z.string().max(64).optional(),
+          transactionId: z.string().max(128).optional(),
+          customPassword: z.string().max(64).optional(),
           sendEmails: z.boolean().default(true),
         })
       )
       .mutation(async ({ ctx, input }) => {
-        const plainPassword = generateRandomAccessPassword();
-        const passwordHash = hashPassword(plainPassword);
-        const txId = `MANUAL-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+        const customPass = input.customPassword?.trim();
+        if (customPass && customPass.length < 4) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "A senha personalizada deve ter pelo menos 4 caracteres.",
+          });
+        }
 
-        const created = await createBuyerAccess({
-          hotmartTransactionId: txId,
-          hotmartEvent: "MANUAL_ADMIN_RELEASE",
-          productName: "Diagnóstico ID360",
-          buyerName: input.buyerName.trim(),
-          buyerEmail: input.buyerEmail.trim().toLowerCase(),
-          buyerPhone: input.buyerPhone?.trim() || null,
-          passwordHash,
-          accessStatus: "ACTIVE",
-          currentPhase: "0",
-        });
+        const plainPassword = customPass || generateRandomAccessPassword();
+        const passwordHash = hashPassword(plainPassword);
+        const customTx = input.transactionId?.trim();
+        const txId =
+          customTx ||
+          `MANUAL-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+
+        const existing = customTx
+          ? await getBuyerAccessByTransactionId(txId)
+          : undefined;
+
+        const buyerRecord = existing
+          ? await updateBuyerAccessById(existing.id, {
+              hotmartEvent: "MANUAL_ADMIN_RELEASE",
+              buyerName: input.buyerName.trim(),
+              buyerEmail: input.buyerEmail.trim().toLowerCase(),
+              buyerPhone: input.buyerPhone?.trim() || existing.buyerPhone,
+              passwordHash,
+              passwordGeneratedAt: new Date(),
+              accessStatus: "ACTIVE",
+              activeSessionTokenHash: null,
+            })
+          : await createBuyerAccess({
+              hotmartTransactionId: txId,
+              hotmartEvent: "MANUAL_ADMIN_RELEASE",
+              productName: "Diagnóstico ID360",
+              buyerName: input.buyerName.trim(),
+              buyerEmail: input.buyerEmail.trim().toLowerCase(),
+              buyerPhone: input.buyerPhone?.trim() || null,
+              passwordHash,
+              accessStatus: "ACTIVE",
+              currentPhase: "0",
+            });
 
         await insertSecurityAuditLog({
-          buyerAccessId: created.id,
-          emailAttempted: created.buyerEmail,
-          eventType: "MANUAL_ACCESS_CREATED",
+          buyerAccessId: buyerRecord.id,
+          emailAttempted: buyerRecord.buyerEmail,
+          eventType: existing ? "MANUAL_ACCESS_UPDATED" : "MANUAL_ACCESS_CREATED",
           severity: "INFO",
           ipAddress: extractClientIp(ctx.req),
           userAgent: extractUserAgent(ctx.req),
           detailsJson: JSON.stringify({
             adminEmail: ctx.user.email,
             transactionId: txId,
+            customPasswordUsed: Boolean(customPass),
           }),
         });
 
+        let emailStatus: "SENT" | "SIMULATED_NO_API_KEY" | "FAILED" | "SKIPPED" =
+          "SKIPPED";
+
         if (input.sendEmails) {
-          await Promise.all([
+          const [, credResult] = await Promise.all([
             sendWelcomeOnboardingEmail({
-              buyerAccessId: created.id,
-              buyerName: created.buyerName,
-              buyerEmail: created.buyerEmail,
+              buyerAccessId: buyerRecord.id,
+              buyerName: buyerRecord.buyerName,
+              buyerEmail: buyerRecord.buyerEmail,
               transactionId: txId,
             }),
             sendAccessCredentialsEmail({
-              buyerAccessId: created.id,
-              buyerName: created.buyerName,
-              buyerEmail: created.buyerEmail,
+              buyerAccessId: buyerRecord.id,
+              buyerName: buyerRecord.buyerName,
+              buyerEmail: buyerRecord.buyerEmail,
               plainPassword,
             }),
           ]);
+          emailStatus = credResult.status;
         }
 
         return {
-          buyerAccessId: created.id,
+          buyerAccessId: buyerRecord.id,
+          buyerName: buyerRecord.buyerName,
+          buyerEmail: buyerRecord.buyerEmail,
+          buyerPhone: buyerRecord.buyerPhone,
           transactionId: txId,
           generatedPassword: plainPassword,
+          emailStatus,
+        };
+      }),
+
+    createManualBuyersBatch: adminProcedure
+      .input(
+        z.object({
+          items: z
+            .array(
+              z.object({
+                buyerName: z.string().min(2).max(200),
+                buyerEmail: z.string().email().max(320),
+                buyerPhone: z.string().max(64).optional(),
+                transactionId: z.string().max(128).optional(),
+              })
+            )
+            .min(1)
+            .max(100),
+          sendEmails: z.boolean().default(true),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const results: Array<{
+          buyerAccessId: number;
+          buyerName: string;
+          buyerEmail: string;
+          buyerPhone: string | null;
+          transactionId: string;
+          generatedPassword: string;
+          emailStatus: "SENT" | "SIMULATED_NO_API_KEY" | "FAILED" | "SKIPPED";
+        }> = [];
+
+        const adminIp = extractClientIp(ctx.req);
+        const adminUa = extractUserAgent(ctx.req);
+
+        for (const item of input.items) {
+          const plainPassword = generateRandomAccessPassword();
+          const passwordHash = hashPassword(plainPassword);
+          const customTx = item.transactionId?.trim();
+          const txId =
+            customTx ||
+            `MANUAL-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+
+          const existing = customTx
+            ? await getBuyerAccessByTransactionId(txId)
+            : undefined;
+
+          const buyerRecord = existing
+            ? await updateBuyerAccessById(existing.id, {
+                hotmartEvent: "MANUAL_BATCH_RELEASE",
+                buyerName: item.buyerName.trim(),
+                buyerEmail: item.buyerEmail.trim().toLowerCase(),
+                buyerPhone: item.buyerPhone?.trim() || existing.buyerPhone,
+                passwordHash,
+                passwordGeneratedAt: new Date(),
+                accessStatus: "ACTIVE",
+                activeSessionTokenHash: null,
+              })
+            : await createBuyerAccess({
+                hotmartTransactionId: txId,
+                hotmartEvent: "MANUAL_BATCH_RELEASE",
+                productName: "Diagnóstico ID360",
+                buyerName: item.buyerName.trim(),
+                buyerEmail: item.buyerEmail.trim().toLowerCase(),
+                buyerPhone: item.buyerPhone?.trim() || null,
+                passwordHash,
+                accessStatus: "ACTIVE",
+                currentPhase: "0",
+              });
+
+          await insertSecurityAuditLog({
+            buyerAccessId: buyerRecord.id,
+            emailAttempted: buyerRecord.buyerEmail,
+            eventType: "MANUAL_BATCH_ACCESS_CREATED",
+            severity: "INFO",
+            ipAddress: adminIp,
+            userAgent: adminUa,
+            detailsJson: JSON.stringify({
+              adminEmail: ctx.user.email,
+              transactionId: txId,
+              updatedExisting: Boolean(existing),
+            }),
+          });
+
+          let emailStatus: "SENT" | "SIMULATED_NO_API_KEY" | "FAILED" | "SKIPPED" =
+            "SKIPPED";
+
+          if (input.sendEmails) {
+            const [, credResult] = await Promise.all([
+              sendWelcomeOnboardingEmail({
+                buyerAccessId: buyerRecord.id,
+                buyerName: buyerRecord.buyerName,
+                buyerEmail: buyerRecord.buyerEmail,
+                transactionId: txId,
+              }),
+              sendAccessCredentialsEmail({
+                buyerAccessId: buyerRecord.id,
+                buyerName: buyerRecord.buyerName,
+                buyerEmail: buyerRecord.buyerEmail,
+                plainPassword,
+              }),
+            ]);
+            emailStatus = credResult.status;
+          }
+
+          results.push({
+            buyerAccessId: buyerRecord.id,
+            buyerName: buyerRecord.buyerName,
+            buyerEmail: buyerRecord.buyerEmail,
+            buyerPhone: buyerRecord.buyerPhone,
+            transactionId: txId,
+            generatedPassword: plainPassword,
+            emailStatus,
+          });
+        }
+
+        return {
+          count: results.length,
+          results,
         };
       }),
 
@@ -920,6 +1076,7 @@ export const appRouter = router({
       .input(
         z.object({
           buyerAccessId: z.number().int().positive(),
+          customPassword: z.string().max(64).optional(),
           sendEmail: z.boolean().default(true),
         })
       )
@@ -929,7 +1086,15 @@ export const appRouter = router({
           throw new TRPCError({ code: "NOT_FOUND", message: "Comprador não encontrado." });
         }
 
-        const plainPassword = generateRandomAccessPassword();
+        const customPass = input.customPassword?.trim();
+        if (customPass && customPass.length < 4) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "A senha personalizada deve ter pelo menos 4 caracteres.",
+          });
+        }
+
+        const plainPassword = customPass || generateRandomAccessPassword();
         await updateBuyerAccessById(record.id, {
           passwordHash: hashPassword(plainPassword),
           passwordGeneratedAt: new Date(),
@@ -943,20 +1108,35 @@ export const appRouter = router({
           severity: "INFO",
           ipAddress: extractClientIp(ctx.req),
           userAgent: extractUserAgent(ctx.req),
-          detailsJson: JSON.stringify({ adminEmail: ctx.user.email }),
+          detailsJson: JSON.stringify({
+            adminEmail: ctx.user.email,
+            sendEmail: input.sendEmail,
+          }),
         });
 
+        let emailStatus: "SENT" | "SIMULATED_NO_API_KEY" | "FAILED" | "SKIPPED" =
+          "SKIPPED";
+
         if (input.sendEmail) {
-          await sendAccessCredentialsEmail({
+          const credResult = await sendAccessCredentialsEmail({
             buyerAccessId: record.id,
             buyerName: record.buyerName,
             buyerEmail: record.buyerEmail,
             plainPassword,
             isRegenerated: true,
           });
+          emailStatus = credResult.status;
         }
 
-        return { success: true, generatedPassword: plainPassword };
+        return {
+          success: true,
+          buyerName: record.buyerName,
+          buyerEmail: record.buyerEmail,
+          buyerPhone: record.buyerPhone,
+          transactionId: record.hotmartTransactionId,
+          generatedPassword: plainPassword,
+          emailStatus,
+        };
       }),
 
     setBuyerStatus: adminProcedure

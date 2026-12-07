@@ -1810,22 +1810,25 @@ function parseHotmartBody(body) {
   const product = data.product && typeof data.product === "object" ? data.product : {};
   const subscription = data.subscription && typeof data.subscription === "object" ? data.subscription : {};
   const subscriber = subscription.subscriber && typeof subscription.subscriber === "object" ? subscription.subscriber : {};
-  const event = String(body.event || purchase.status || "").trim().toUpperCase();
-  const transactionId = String(
-    purchase.transaction || body.transaction || body.id || ""
+  const event = String(body.event || purchase.status || body.status || "").trim().toUpperCase();
+  const buyerEmail = String(buyer.email || data.email || body.email || "").trim().toLowerCase();
+  const rawTransactionId = String(
+    purchase.transaction || body.transaction || body.trans || body.xcod || body.id || ""
   ).trim();
-  const buyerEmail = String(buyer.email || body.email || "").trim().toLowerCase();
+  const transactionId = rawTransactionId || (event && buyerEmail ? `HOTMART-TEST-${Date.now()}` : "");
+  const fullNameFromParts = [body.first_name, body.last_name].filter((v) => typeof v === "string" && v.trim()).map((v) => String(v).trim()).join(" ");
   const buyerName = String(
-    buyer.name || body.name || buyerEmail.split("@")[0] || "Participante ID360"
+    buyer.name || data.name || body.name || fullNameFromParts || buyerEmail.split("@")[0] || "Participante ID360"
   ).trim();
   if (!event || !transactionId || !buyerEmail) {
     return null;
   }
-  const phoneRaw = buyer.checkout_phone || buyer.phone || body.phone || body.phone_number || "";
+  const localPhone = body.phone_local_code && body.phone_number ? `${String(body.phone_local_code).trim()}${String(body.phone_number).trim()}` : "";
+  const phoneRaw = buyer.checkout_phone || buyer.phone || localPhone || body.phone || body.phone_number || "";
   const docRaw = buyer.document || body.doc || "";
   const productName = String(product.name || body.prod_name || "Diagn\xF3stico ID360").trim();
-  const subscriberCode = subscriber.code ? String(subscriber.code) : null;
-  const hottok = String(body.hottok || "");
+  const subscriberCode = subscriber.code ? String(subscriber.code) : body.subscriber_code ? String(body.subscriber_code) : null;
+  const hottok = String(body.hottok || data.hottok || "");
   return {
     event,
     transactionId,
@@ -1838,7 +1841,12 @@ function parseHotmartBody(body) {
     hottok
   };
 }
-var APPROVAL_EVENTS = /* @__PURE__ */ new Set(["PURCHASE_APPROVED", "PURCHASE_COMPLETE", "APPROVED", "COMPLETED"]);
+var APPROVAL_EVENTS = /* @__PURE__ */ new Set([
+  "PURCHASE_APPROVED",
+  "PURCHASE_COMPLETE",
+  "APPROVED",
+  "COMPLETED"
+]);
 var REVOCATION_EVENTS = /* @__PURE__ */ new Set([
   "PURCHASE_REFUNDED",
   "PURCHASE_CANCELED",
@@ -1849,13 +1857,21 @@ var REVOCATION_EVENTS = /* @__PURE__ */ new Set([
   "CHARGEBACK"
 ]);
 function registerHotmartWebhookRoute(app2) {
+  app2.get("/api/webhooks/hotmart", (_req, res) => {
+    res.status(200).json({
+      ok: true,
+      status: "online",
+      endpoint: "/api/webhooks/hotmart",
+      versions: ["2.0", "1.0"]
+    });
+  });
   app2.post("/api/webhooks/hotmart", async (req, res) => {
     const ipAddress = extractClientIp(req);
     const userAgent = extractUserAgent(req);
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const parsed = parseHotmartBody(body);
     const headerHottok = String(req.headers["x-hotmart-hottok"] || "");
-    const providedHottok = headerHottok || parsed?.hottok || "";
+    const providedHottok = headerHottok || parsed?.hottok || String(body.hottok || "");
     if (ENV.hotmartHottok) {
       if (!providedHottok || !timingSafeStringEqual(providedHottok, ENV.hotmartHottok)) {
         await insertSecurityAuditLog({
@@ -1865,13 +1881,29 @@ function registerHotmartWebhookRoute(app2) {
           severity: "CRITICAL",
           ipAddress,
           userAgent,
-          detailsJson: JSON.stringify({ event: parsed?.event || "unknown" })
+          detailsJson: JSON.stringify({ event: parsed?.event || String(body.event || "unknown") })
         });
         res.status(401).json({ ok: false, error: "Invalid Hotmart hottok" });
         return;
       }
     }
     if (!parsed) {
+      if (body.event || body.status || providedHottok) {
+        await insertSecurityAuditLog({
+          buyerAccessId: null,
+          emailAttempted: "hotmart-test-ping",
+          eventType: "HOTMART_TEST_PING",
+          severity: "INFO",
+          ipAddress,
+          userAgent,
+          detailsJson: JSON.stringify({
+            event: body.event || body.status || "PING",
+            hasHottok: Boolean(providedHottok)
+          })
+        });
+        res.status(200).json({ ok: true, receivedTestPing: true });
+        return;
+      }
       res.status(400).json({
         ok: false,
         error: "Invalid Hotmart payload: event, transaction and buyer email are required"
@@ -2782,13 +2814,33 @@ var appRouter = router({
         buyerName: z2.string().min(2).max(200),
         buyerEmail: z2.string().email().max(320),
         buyerPhone: z2.string().max(64).optional(),
+        transactionId: z2.string().max(128).optional(),
+        customPassword: z2.string().max(64).optional(),
         sendEmails: z2.boolean().default(true)
       })
     ).mutation(async ({ ctx, input }) => {
-      const plainPassword = generateRandomAccessPassword();
+      const customPass = input.customPassword?.trim();
+      if (customPass && customPass.length < 4) {
+        throw new TRPCError3({
+          code: "BAD_REQUEST",
+          message: "A senha personalizada deve ter pelo menos 4 caracteres."
+        });
+      }
+      const plainPassword = customPass || generateRandomAccessPassword();
       const passwordHash = hashPassword(plainPassword);
-      const txId = `MANUAL-${Date.now()}-${crypto3.randomBytes(3).toString("hex").toUpperCase()}`;
-      const created = await createBuyerAccess({
+      const customTx = input.transactionId?.trim();
+      const txId = customTx || `MANUAL-${Date.now()}-${crypto3.randomBytes(3).toString("hex").toUpperCase()}`;
+      const existing = customTx ? await getBuyerAccessByTransactionId(txId) : void 0;
+      const buyerRecord = existing ? await updateBuyerAccessById(existing.id, {
+        hotmartEvent: "MANUAL_ADMIN_RELEASE",
+        buyerName: input.buyerName.trim(),
+        buyerEmail: input.buyerEmail.trim().toLowerCase(),
+        buyerPhone: input.buyerPhone?.trim() || existing.buyerPhone,
+        passwordHash,
+        passwordGeneratedAt: /* @__PURE__ */ new Date(),
+        accessStatus: "ACTIVE",
+        activeSessionTokenHash: null
+      }) : await createBuyerAccess({
         hotmartTransactionId: txId,
         hotmartEvent: "MANUAL_ADMIN_RELEASE",
         productName: "Diagn\xF3stico ID360",
@@ -2800,37 +2852,132 @@ var appRouter = router({
         currentPhase: "0"
       });
       await insertSecurityAuditLog({
-        buyerAccessId: created.id,
-        emailAttempted: created.buyerEmail,
-        eventType: "MANUAL_ACCESS_CREATED",
+        buyerAccessId: buyerRecord.id,
+        emailAttempted: buyerRecord.buyerEmail,
+        eventType: existing ? "MANUAL_ACCESS_UPDATED" : "MANUAL_ACCESS_CREATED",
         severity: "INFO",
         ipAddress: extractClientIp(ctx.req),
         userAgent: extractUserAgent(ctx.req),
         detailsJson: JSON.stringify({
           adminEmail: ctx.user.email,
-          transactionId: txId
+          transactionId: txId,
+          customPasswordUsed: Boolean(customPass)
         })
       });
+      let emailStatus = "SKIPPED";
       if (input.sendEmails) {
-        await Promise.all([
+        const [, credResult] = await Promise.all([
           sendWelcomeOnboardingEmail({
-            buyerAccessId: created.id,
-            buyerName: created.buyerName,
-            buyerEmail: created.buyerEmail,
+            buyerAccessId: buyerRecord.id,
+            buyerName: buyerRecord.buyerName,
+            buyerEmail: buyerRecord.buyerEmail,
             transactionId: txId
           }),
           sendAccessCredentialsEmail({
-            buyerAccessId: created.id,
-            buyerName: created.buyerName,
-            buyerEmail: created.buyerEmail,
+            buyerAccessId: buyerRecord.id,
+            buyerName: buyerRecord.buyerName,
+            buyerEmail: buyerRecord.buyerEmail,
             plainPassword
           })
         ]);
+        emailStatus = credResult.status;
       }
       return {
-        buyerAccessId: created.id,
+        buyerAccessId: buyerRecord.id,
+        buyerName: buyerRecord.buyerName,
+        buyerEmail: buyerRecord.buyerEmail,
+        buyerPhone: buyerRecord.buyerPhone,
         transactionId: txId,
-        generatedPassword: plainPassword
+        generatedPassword: plainPassword,
+        emailStatus
+      };
+    }),
+    createManualBuyersBatch: adminProcedure.input(
+      z2.object({
+        items: z2.array(
+          z2.object({
+            buyerName: z2.string().min(2).max(200),
+            buyerEmail: z2.string().email().max(320),
+            buyerPhone: z2.string().max(64).optional(),
+            transactionId: z2.string().max(128).optional()
+          })
+        ).min(1).max(100),
+        sendEmails: z2.boolean().default(true)
+      })
+    ).mutation(async ({ ctx, input }) => {
+      const results = [];
+      const adminIp = extractClientIp(ctx.req);
+      const adminUa = extractUserAgent(ctx.req);
+      for (const item of input.items) {
+        const plainPassword = generateRandomAccessPassword();
+        const passwordHash = hashPassword(plainPassword);
+        const customTx = item.transactionId?.trim();
+        const txId = customTx || `MANUAL-${Date.now()}-${crypto3.randomBytes(3).toString("hex").toUpperCase()}`;
+        const existing = customTx ? await getBuyerAccessByTransactionId(txId) : void 0;
+        const buyerRecord = existing ? await updateBuyerAccessById(existing.id, {
+          hotmartEvent: "MANUAL_BATCH_RELEASE",
+          buyerName: item.buyerName.trim(),
+          buyerEmail: item.buyerEmail.trim().toLowerCase(),
+          buyerPhone: item.buyerPhone?.trim() || existing.buyerPhone,
+          passwordHash,
+          passwordGeneratedAt: /* @__PURE__ */ new Date(),
+          accessStatus: "ACTIVE",
+          activeSessionTokenHash: null
+        }) : await createBuyerAccess({
+          hotmartTransactionId: txId,
+          hotmartEvent: "MANUAL_BATCH_RELEASE",
+          productName: "Diagn\xF3stico ID360",
+          buyerName: item.buyerName.trim(),
+          buyerEmail: item.buyerEmail.trim().toLowerCase(),
+          buyerPhone: item.buyerPhone?.trim() || null,
+          passwordHash,
+          accessStatus: "ACTIVE",
+          currentPhase: "0"
+        });
+        await insertSecurityAuditLog({
+          buyerAccessId: buyerRecord.id,
+          emailAttempted: buyerRecord.buyerEmail,
+          eventType: "MANUAL_BATCH_ACCESS_CREATED",
+          severity: "INFO",
+          ipAddress: adminIp,
+          userAgent: adminUa,
+          detailsJson: JSON.stringify({
+            adminEmail: ctx.user.email,
+            transactionId: txId,
+            updatedExisting: Boolean(existing)
+          })
+        });
+        let emailStatus = "SKIPPED";
+        if (input.sendEmails) {
+          const [, credResult] = await Promise.all([
+            sendWelcomeOnboardingEmail({
+              buyerAccessId: buyerRecord.id,
+              buyerName: buyerRecord.buyerName,
+              buyerEmail: buyerRecord.buyerEmail,
+              transactionId: txId
+            }),
+            sendAccessCredentialsEmail({
+              buyerAccessId: buyerRecord.id,
+              buyerName: buyerRecord.buyerName,
+              buyerEmail: buyerRecord.buyerEmail,
+              plainPassword
+            })
+          ]);
+          emailStatus = credResult.status;
+        }
+        results.push({
+          buyerAccessId: buyerRecord.id,
+          buyerName: buyerRecord.buyerName,
+          buyerEmail: buyerRecord.buyerEmail,
+          buyerPhone: buyerRecord.buyerPhone,
+          transactionId: txId,
+          generatedPassword: plainPassword,
+          emailStatus
+        });
+      }
+      return {
+        count: results.length,
+        results
       };
     }),
     resetBuyerDiagnostic: adminProcedure.input(z2.object({ buyerAccessId: z2.number().int().positive() })).mutation(async ({ ctx, input }) => {
@@ -2899,6 +3046,7 @@ var appRouter = router({
     regenerateBuyerPassword: adminProcedure.input(
       z2.object({
         buyerAccessId: z2.number().int().positive(),
+        customPassword: z2.string().max(64).optional(),
         sendEmail: z2.boolean().default(true)
       })
     ).mutation(async ({ ctx, input }) => {
@@ -2906,7 +3054,14 @@ var appRouter = router({
       if (!record) {
         throw new TRPCError3({ code: "NOT_FOUND", message: "Comprador n\xE3o encontrado." });
       }
-      const plainPassword = generateRandomAccessPassword();
+      const customPass = input.customPassword?.trim();
+      if (customPass && customPass.length < 4) {
+        throw new TRPCError3({
+          code: "BAD_REQUEST",
+          message: "A senha personalizada deve ter pelo menos 4 caracteres."
+        });
+      }
+      const plainPassword = customPass || generateRandomAccessPassword();
       await updateBuyerAccessById(record.id, {
         passwordHash: hashPassword(plainPassword),
         passwordGeneratedAt: /* @__PURE__ */ new Date(),
@@ -2919,18 +3074,31 @@ var appRouter = router({
         severity: "INFO",
         ipAddress: extractClientIp(ctx.req),
         userAgent: extractUserAgent(ctx.req),
-        detailsJson: JSON.stringify({ adminEmail: ctx.user.email })
+        detailsJson: JSON.stringify({
+          adminEmail: ctx.user.email,
+          sendEmail: input.sendEmail
+        })
       });
+      let emailStatus = "SKIPPED";
       if (input.sendEmail) {
-        await sendAccessCredentialsEmail({
+        const credResult = await sendAccessCredentialsEmail({
           buyerAccessId: record.id,
           buyerName: record.buyerName,
           buyerEmail: record.buyerEmail,
           plainPassword,
           isRegenerated: true
         });
+        emailStatus = credResult.status;
       }
-      return { success: true, generatedPassword: plainPassword };
+      return {
+        success: true,
+        buyerName: record.buyerName,
+        buyerEmail: record.buyerEmail,
+        buyerPhone: record.buyerPhone,
+        transactionId: record.hotmartTransactionId,
+        generatedPassword: plainPassword,
+        emailStatus
+      };
     }),
     setBuyerStatus: adminProcedure.input(
       z2.object({
@@ -3363,7 +3531,7 @@ function createApp() {
       res.setHeader("Access-Control-Allow-Credentials", "true");
       res.setHeader(
         "Access-Control-Allow-Headers",
-        "Content-Type, Authorization, x-id360-device"
+        "Content-Type, Authorization, x-id360-device, x-hotmart-hottok"
       );
       res.setHeader(
         "Access-Control-Allow-Methods",
