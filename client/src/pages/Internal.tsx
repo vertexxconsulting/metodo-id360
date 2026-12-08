@@ -448,6 +448,8 @@ export default function Internal() {
     metaPixelId: "",
     metaCapiToken: "",
     gtmId: "",
+    heroVideoUrl: "",
+    offerDeadlineText: "",
   });
   const [testEmailTo, setTestEmailTo] = useState("");
 
@@ -472,6 +474,8 @@ export default function Internal() {
         metaPixelId: adminSettingsQuery.data.metaPixelId,
         metaCapiToken: adminSettingsQuery.data.metaCapiToken,
         gtmId: adminSettingsQuery.data.gtmId,
+        heroVideoUrl: adminSettingsQuery.data.heroVideoUrl,
+        offerDeadlineText: adminSettingsQuery.data.offerDeadlineText,
       });
     }
   }, [adminSettingsQuery.data]);
@@ -2025,6 +2029,33 @@ export default function Internal() {
                       setFormSettings((s) => ({ ...s, upsellUrl: e.target.value }))
                     }
                     placeholder="https://patrickteixeira.com/mentoria (ou deixe vazio para WhatsApp)"
+                  />
+                </label>
+
+                <label className="field-label md:col-span-2">
+                  <span>URL do Vídeo de 2 Minutos no Topo da Landing Page (YouTube, Vimeo, PandaVideo ou MP4)</span>
+                  <input
+                    value={formSettings.heroVideoUrl}
+                    onChange={(e) =>
+                      setFormSettings((s) => ({
+                        ...s,
+                        heroVideoUrl: e.target.value,
+                      }))
+                    }
+                    placeholder="https://www.youtube.com/watch?v=... (vazio = exibe briefing interativo animado)"
+                  />
+                </label>
+                <label className="field-label md:col-span-2">
+                  <span>Texto / Data de Encerramento da Oferta de R$ 47 (opcional)</span>
+                  <input
+                    value={formSettings.offerDeadlineText}
+                    onChange={(e) =>
+                      setFormSettings((s) => ({
+                        ...s,
+                        offerDeadlineText: e.target.value,
+                      }))
+                    }
+                    placeholder="Ex.: Lote promocional válido até 14/12 às 23h59 · Vazio = data automática do domingo desta semana"
                   />
                 </label>
 

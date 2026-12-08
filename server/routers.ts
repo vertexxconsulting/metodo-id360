@@ -238,6 +238,8 @@ export const appRouter = router({
         upsellUrl: settings.upsellUrl,
         metaPixelId: settings.metaPixelId,
         gtmId: settings.gtmId,
+        heroVideoUrl: settings.heroVideoUrl,
+        offerDeadlineText: settings.offerDeadlineText,
       };
     }),
     get: publicProcedure.query(async () => {
@@ -255,6 +257,8 @@ export const appRouter = router({
         upsellUrl: settings.upsellUrl,
         metaPixelId: settings.metaPixelId,
         gtmId: settings.gtmId,
+        heroVideoUrl: settings.heroVideoUrl,
+        offerDeadlineText: settings.offerDeadlineText,
       };
     }),
     getAdmin: adminProcedure.query(() => getAppSettings()),
@@ -279,6 +283,8 @@ export const appRouter = router({
           metaPixelId: z.string().max(64).optional(),
           metaCapiToken: z.string().max(1000).optional(),
           gtmId: z.string().max(64).optional(),
+          heroVideoUrl: z.string().max(1000).optional(),
+          offerDeadlineText: z.string().max(240).optional(),
         })
       )
       .mutation(({ input }) => updateAppSettings(input)),

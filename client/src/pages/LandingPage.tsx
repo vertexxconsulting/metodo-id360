@@ -3,6 +3,8 @@ import { trpc } from "@/lib/trpc";
 import Hero from "@/components/landing/Hero";
 import ProblemSection from "@/components/landing/ProblemSection";
 import MethodSection from "@/components/landing/MethodSection";
+import SocialProofSection from "@/components/landing/SocialProofSection";
+import AuthorSection from "@/components/landing/AuthorSection";
 import BonusSection from "@/components/landing/BonusSection";
 import ComparisonSection from "@/components/landing/ComparisonSection";
 import PricingSection from "@/components/landing/PricingSection";
@@ -23,12 +25,20 @@ export default function LandingPage() {
         gtmId={settingsQuery.data?.gtmId}
         pageType="landing"
       />
-      <Hero />
+      <Hero
+        heroVideoUrl={settingsQuery.data?.heroVideoUrl}
+        offerDeadlineText={settingsQuery.data?.offerDeadlineText}
+      />
       <ProblemSection />
       <MethodSection />
+      <SocialProofSection />
+      <AuthorSection />
       <BonusSection />
       <ComparisonSection />
-      <PricingSection checkoutUrl={settingsQuery.data?.hotmartCheckoutUrl} />
+      <PricingSection
+        checkoutUrl={settingsQuery.data?.hotmartCheckoutUrl}
+        offerDeadlineText={settingsQuery.data?.offerDeadlineText}
+      />
       <GuaranteeFAQ />
       <Footer supportEmail={settingsQuery.data?.supportEmail} />
     </main>

@@ -14,15 +14,141 @@ export interface RadarAxis {
 }
 
 export const HERO_COPY = {
-  badge: "NOVA AUDITORIA COMPORTAMENTAL 2026",
+  badge: "AUDITORIA COMPORTAMENTAL ID360 · 128 VETORES",
   headline:
     "Você não bateu no teto da sua competência técnica. Bateu no teto das feridas emocionais que tenta esconder atrás do seu crachá.",
   subheadline:
-    "O ID360 cruza 128 vetores ocultos da sua vida pessoal e executiva para expor a causa raiz de você trabalhar 14 horas por dia, carregar pessoas nas costas e continuar estagnado financeiramente.",
-  ctaPrimary: "FAZER MEU DIAGNÓSTICO ID360 AGORA",
-  guaranteeSeal: "Garantia incondicional de 7 dias",
+    "O ID360 cruza 128 vetores ocultos da sua vida pessoal e profissional para expor a causa raiz de você trabalhar no limite, carregar pessoas nas costas e continuar travado em promoções e ganhos.",
+  ctaPrimary: "Fazer meu diagnóstico — R$ 47",
+  guaranteeSeal: "Garantia incondicional de 7 dias · Pix ou Cartão na Hotmart",
   authorityProof:
-    "Auditoria Psicoemocional e Executiva de Alta Precisão — não é mais um teste de perfil genérico.",
+    "Método nascido em 15 anos de liderança real no chão de fábrica — não é mais um teste genérico de RH tipo DISC.",
+} as const;
+
+export const AUTHOR_COPY = {
+  kicker: "QUEM CRIOU O MÉTODO ID360",
+  title: "Quem é Patrick Teixeira",
+  imageSrc: "/assets/aistudio/IMG_2440_d0733567.PNG",
+  imageAlt: "Patrick Teixeira — Autor e Criador do Método ID360",
+  proofBullets: [
+    {
+      metric: "15 anos",
+      label: "de multinacional, começando como ajudante de produção até a coordenação de turno",
+    },
+    {
+      metric: "2 anos",
+      label: "para conquistar a 1ª promoção onde a média levava 15 anos (liderança em 5 anos)",
+    },
+    {
+      metric: "2 livros + 3 formações",
+      label: "Autor de A Escada Invisível e Curando Almas Feridas · Matemática, Celulose e Papel e Coaching Integral Sistêmico",
+    },
+  ],
+  paragraphsBeforeBooks: [
+    "Patrick Teixeira trabalha há 15 anos em uma multinacional e começou lá embaixo, como ajudante de produção.",
+    "Na empresa quando ele começou, era comum levar 15 anos para ser promovido e chegar à coordenação de turno já perto de se aposentar. Patrick quebrou essa regra. Foi promovido com 2 anos, continuou sendo promovido e, com 5 anos, chegou a um cargo de liderança — e depois à coordenação de turno.",
+    "São 15 anos liderando pessoas no chão de fábrica, formando líderes, tomando decisões sob pressão e aprendendo na prática o que nenhum curso de liderança ensina: que a maior trava de um líder não é técnica, é pessoal.",
+    "É dessa vivência que nasceu o ID360, o teste que cruza a vida pessoal com a vida profissional para mostrar por que você trava em dinheiro, delegação e liderança — e o que fazer para destravar.",
+  ],
+  booksParagraphPrefix: "Patrick é autor dos livros ",
+  book1: "A Escada Invisível",
+  booksParagraphMid: " e ",
+  book2: "Curando Almas Feridas",
+  booksParagraphSuffix:
+    ", formado em Licenciatura em Matemática, Celulose e Papel e Coaching Integral Sistêmico.",
+  closingParagraph:
+    "Hoje ele ajuda líderes CLT a serem promovidos, liderarem sem medo e construírem autoridade de verdade — sem teoria de palco, com método de quem viveu isso por dentro.",
+} as const;
+
+export const SOCIAL_PROOF_COPY = {
+  kicker: "PROVA REAL · RESULTADOS E POR DENTRO DO DOSSIÊ",
+  title: "Líderes reais que aplicaram o método e o que você recebe em mãos",
+  subtitle:
+    "Veja mensagens reais enviadas no WhatsApp por profissionais e líderes mentorados por Patrick Teixeira e confira prints reais das páginas do Diagnóstico ID360 (com dados do participante preservados).",
+  testimonials: [
+    {
+      id: "renan",
+      name: "Renan Ferreira",
+      role: "Aprovado em processo seletivo",
+      highlight:
+        "“Deu certo a vaga. Recebi hoje o retorno do processo seletivo. Sua liderança me fez potencializar a minha entrega.”",
+      imageSrc: "/assets/proof/whatsapp-renan.jpg",
+    },
+    {
+      id: "william",
+      name: "William Campos",
+      role: "Promovido a Analista de Processo Sênior",
+      highlight:
+        "“Agora sou analista de processo sênior. Tenho muito a te agradecer por me resgatar naquela época difícil.”",
+      imageSrc: "/assets/proof/whatsapp-william.jpg",
+    },
+    {
+      id: "danilo",
+      name: "Danilo · Supervisor",
+      role: "Liderança em operação",
+      highlight:
+        "“Melhorou minha percepção sobre padrões de pensamento e comportamento. Tenho ajustado como reajo e tomado decisões mais práticas na rotina.”",
+      imageSrc: "/assets/proof/whatsapp-danilo.jpg",
+    },
+    {
+      id: "junior",
+      name: "Junior · Liderança",
+      role: "Comunicação & feedbacks",
+      highlight:
+        "“Está ajudando em vários pontos: saber expor dificuldades sem esperar cobrança e moldar as palavras nos feedbacks sem desmotivar o colaborador.”",
+      imageSrc: "/assets/proof/whatsapp-junior.jpg",
+    },
+    {
+      id: "vinicius",
+      name: "Vinícius Silva",
+      role: "Gestão de equipe",
+      highlight:
+        "“A inteligência emocional agrega no dia a dia com a equipe: ter discernimento de agir quando necessário e assimilar problemas para resolver.”",
+      imageSrc: "/assets/proof/whatsapp-vinicius.jpg",
+    },
+  ],
+  reportPrints: [
+    {
+      id: "capa-sintese",
+      badge: "CADERNO 1 · SÍNTESE EXECUTIVA",
+      title: "Diagnóstico Geral com Índice 0–100",
+      description:
+        "Leitura direta dos seus pontos de apoio e das dimensões pessoais que estão drenando sua energia.",
+      imageSrc: "/assets/proof/dossie-capa-sintese.jpg",
+    },
+    {
+      id: "roda-pessoal",
+      badge: "ETAPA 1 · RAIO-X PESSOAL",
+      title: "Roda Pessoal + Divergências Internas",
+      description:
+        "Mapeamento das 8 dimensões pessoais com detector automático de contradições entre o que você pensa e faz.",
+      imageSrc: "/assets/proof/dossie-roda-pessoal.jpg",
+    },
+    {
+      id: "roda-lideranca",
+      badge: "ETAPA 2 · LIDERANÇA",
+      title: "Roda de Liderança e Atuação Profissional",
+      description:
+        "Visão clara de comunicação, delegação, conflitos, gestão de pessoas e decisões sob pressão.",
+      imageSrc: "/assets/proof/dossie-roda-lideranca.jpg",
+    },
+    {
+      id: "roteiro-integrado",
+      badge: "CADERNO 3 · CRUZAMENTO",
+      title: "Alinhamento Pessoal × Liderança",
+      description:
+        "Conecta exatamente qual bloqueio íntimo está travando uma competência chave da sua liderança.",
+      imageSrc: "/assets/proof/dossie-roteiro-integrado.jpg",
+    },
+    {
+      id: "plano-30-60-90",
+      badge: "ROTA 30-60-90 DIAS",
+      title: "Plano Prático com Ações Semanais",
+      description:
+        "Roteiro objetivo de experimentação, calibração e consolidação para destravar resultados em 90 dias.",
+      imageSrc: "/assets/proof/dossie-plano-30-60-90.jpg",
+    },
+  ],
 } as const;
 
 export const PROBLEM_COPY = {
@@ -166,26 +292,48 @@ export const GUARANTEE_COPY = {
 export const HOTMART_CHECKOUT_URL = "https://pay.hotmart.com/P108819690P";
 
 export const PRICING_COPY = {
-  ctaButton: "DESTRAVAR MEU ACESSO AO ID360 AGORA",
-  scarcityNote: "Condição promocional válida apenas para esta turma.",
+  ctaButton: "Fazer meu diagnóstico — R$ 47",
+  scarcityNote: "Acesso liberado na hora após confirmação no Pix ou Cartão (Hotmart).",
   checkoutUrl: HOTMART_CHECKOUT_URL,
+  valueBreakdown: [
+    { item: "Diagnóstico Comportamental ID360 (128 Vetores Pessoais × Liderança)", anchorPrice: "R$ 97,00" },
+    { item: "Dossiê Analítico Completo em PDF (3 Cadernos)", anchorPrice: "R$ 47,00" },
+    { item: "Roteiro Tático Rota 90 Dias (Plano 30-60-90)", anchorPrice: "R$ 47,00" },
+    { item: '2 Livros Digitais ("Curando Almas Feridas" + "A Escada Invisível")', anchorPrice: "R$ 97,00" },
+  ],
+  totalSeparateValue: "R$ 288,00",
+  previousPriceText: "R$ 197,00",
   plan: {
     id: "diagnostico",
-    name: "Diagnóstico ID360",
-    badge: "ACESSO COMPLETO · 128 VETORES (64 PESSOAIS + 64 EXECUTIVOS)",
+    name: "Diagnóstico ID360 Completo + 2 Livros",
+    badge: "PACOTE COMPLETO · 128 VETORES + 3 CADERNOS PDF + BÔNUS",
     description:
-      "Teste completo (128 vetores), Dossiê Analítico, Rota 30-60-90 e os dois livros bônus.",
+      "Tudo o que você precisa para mapear suas travas pessoais, cruzar com sua liderança e executar um plano prático de 90 dias:",
     priceText: "R$ 47,00",
-    paymentNote: "Pagamento único · Acesso exclusivo enviado por e-mail",
+    paymentNote: "Pagamento único · Aceita Pix (imediato) e Cartão de Crédito · Checkout Seguro Hotmart",
     features: [
       "Teste completo com 128 vetores (64 Pessoais + 64 Executivos)",
-      "Dossiê Analítico Completo em PDF",
+      "Dossiê Analítico Completo em PDF (3 Cadernos Exclusivos)",
       "Roteiro Tático com Rota 30-60-90 Dias",
       'Bônus 1: Livro Digital "Curando Almas Feridas"',
       'Bônus 2: Livro Digital "A Escada Invisível"',
     ],
   },
 } as const;
+
+export function getWeeklyOfferDeadlineLabel(customText?: string | null): string {
+  if (customText && customText.trim().length > 0) {
+    return customText.trim();
+  }
+  const now = new Date();
+  const day = now.getDay(); // 0 = Sunday
+  const daysUntilSunday = day === 0 ? 0 : 7 - day;
+  const target = new Date(now);
+  target.setDate(now.getDate() + daysUntilSunday);
+  const dd = String(target.getDate()).padStart(2, "0");
+  const mm = String(target.getMonth() + 1).padStart(2, "0");
+  return `Condição de R$ 47 com os 2 livros grátis válida até domingo (${dd}/${mm}) às 23h59`;
+}
 
 export const FAQ_COPY = [
   {

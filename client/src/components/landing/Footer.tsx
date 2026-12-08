@@ -103,17 +103,17 @@ export default function Footer({ supportEmail = "suporte@patrickteixeira.com" }:
       <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#1a293f]/95 backdrop-blur-md border-t border-[#404751] px-4 py-2 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="text-[10px] font-mono font-semibold text-[#d4b475] truncate">
-            AUDITORIA ID360 · 128 VETORES
+            DE R$ 197 POR R$ 47 · PIX OU CARTÃO
           </div>
           <div className="text-xs font-bold text-white truncate">
-            Acesso Completo R$ 47,00 · Garantia 7 Dias
+            ID360 + Dossiê PDF + 2 Livros Bônus
           </div>
         </div>
         <a
           href="#checkout"
           className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-[#896f3d] hover:bg-[#9e8147] rounded-lg shadow-[0_0_20px_-4px_rgba(137,111,61,0.85)] whitespace-nowrap shrink-0"
         >
-          <span>Diagnóstico Agora</span>
+          <span>Diagnóstico — R$ 47</span>
           <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         </a>
       </div>

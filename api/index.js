@@ -64,6 +64,8 @@ var init_schema = __esm({
       metaPixelId: varchar("metaPixelId", { length: 64 }).notNull().default(""),
       metaCapiToken: text("metaCapiToken").notNull().default(""),
       gtmId: varchar("gtmId", { length: 64 }).notNull().default(""),
+      heroVideoUrl: text("heroVideoUrl").notNull().default(""),
+      offerDeadlineText: varchar("offerDeadlineText", { length: 240 }).notNull().default(""),
       updatedAt: timestamp("updatedAt").defaultNow().notNull()
     });
     buyerAccesses = pgTable("buyerAccesses", {
@@ -401,7 +403,9 @@ async function getAppSettings() {
         upsellUrl: "",
         metaPixelId: ENV.metaPixelId,
         metaCapiToken: ENV.metaCapiToken,
-        gtmId: ENV.gtmId
+        gtmId: ENV.gtmId,
+        heroVideoUrl: "",
+        offerDeadlineText: ""
       }).returning();
       if (inserted[0]) return inserted[0];
     }
@@ -432,6 +436,8 @@ async function updateAppSettings(patch) {
     metaPixelId: patch.metaPixelId ?? current.metaPixelId,
     metaCapiToken: patch.metaCapiToken ?? current.metaCapiToken,
     gtmId: patch.gtmId ?? current.gtmId,
+    heroVideoUrl: patch.heroVideoUrl ?? current.heroVideoUrl,
+    offerDeadlineText: patch.offerDeadlineText ?? current.offerDeadlineText,
     updatedAt: /* @__PURE__ */ new Date()
   };
   const existing = await db.select({ id: appSettings.id }).from(appSettings).orderBy(asc(appSettings.id)).limit(1);
@@ -655,6 +661,8 @@ var init_db = __esm({
       metaPixelId: ENV.metaPixelId,
       metaCapiToken: ENV.metaCapiToken,
       gtmId: ENV.gtmId,
+      heroVideoUrl: "",
+      offerDeadlineText: "",
       updatedAt: /* @__PURE__ */ new Date()
     };
   }
@@ -2365,7 +2373,9 @@ var appRouter = router({
         upsellButtonText: settings.upsellButtonText,
         upsellUrl: settings.upsellUrl,
         metaPixelId: settings.metaPixelId,
-        gtmId: settings.gtmId
+        gtmId: settings.gtmId,
+        heroVideoUrl: settings.heroVideoUrl,
+        offerDeadlineText: settings.offerDeadlineText
       };
     }),
     get: publicProcedure.query(async () => {
@@ -2382,7 +2392,9 @@ var appRouter = router({
         upsellButtonText: settings.upsellButtonText,
         upsellUrl: settings.upsellUrl,
         metaPixelId: settings.metaPixelId,
-        gtmId: settings.gtmId
+        gtmId: settings.gtmId,
+        heroVideoUrl: settings.heroVideoUrl,
+        offerDeadlineText: settings.offerDeadlineText
       };
     }),
     getAdmin: adminProcedure.query(() => getAppSettings()),
@@ -2405,7 +2417,9 @@ var appRouter = router({
         upsellUrl: z2.string().max(1e3).optional(),
         metaPixelId: z2.string().max(64).optional(),
         metaCapiToken: z2.string().max(1e3).optional(),
-        gtmId: z2.string().max(64).optional()
+        gtmId: z2.string().max(64).optional(),
+        heroVideoUrl: z2.string().max(1e3).optional(),
+        offerDeadlineText: z2.string().max(240).optional()
       })
     ).mutation(({ input }) => updateAppSettings(input)),
     updateWhatsapp: adminProcedure.input(z2.object({ whatsappNumber: z2.string().max(32) })).mutation(({ input }) => saveAppSettings(input.whatsappNumber.trim()))

@@ -79,6 +79,10 @@ export const appSettings = pgTable("appSettings", {
   metaPixelId: varchar("metaPixelId", { length: 64 }).notNull().default(""),
   metaCapiToken: text("metaCapiToken").notNull().default(""),
   gtmId: varchar("gtmId", { length: 64 }).notNull().default(""),
+  heroVideoUrl: text("heroVideoUrl").notNull().default(""),
+  offerDeadlineText: varchar("offerDeadlineText", { length: 240 })
+    .notNull()
+    .default(""),
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
 });
 

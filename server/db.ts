@@ -207,6 +207,8 @@ const DEFAULT_SETTINGS = {
   metaPixelId: ENV.metaPixelId,
   metaCapiToken: ENV.metaCapiToken,
   gtmId: ENV.gtmId,
+  heroVideoUrl: "",
+  offerDeadlineText: "",
   updatedAt: new Date(),
 };
 
@@ -241,6 +243,8 @@ export async function getAppSettings() {
           metaPixelId: ENV.metaPixelId,
           metaCapiToken: ENV.metaCapiToken,
           gtmId: ENV.gtmId,
+          heroVideoUrl: "",
+          offerDeadlineText: "",
         })
         .returning();
       if (inserted[0]) return inserted[0];
@@ -270,6 +274,8 @@ export async function updateAppSettings(patch: {
   metaPixelId?: string;
   metaCapiToken?: string;
   gtmId?: string;
+  heroVideoUrl?: string;
+  offerDeadlineText?: string;
 }) {
   const db = requireDb(await getDb());
   const current = await getAppSettings();
@@ -292,6 +298,8 @@ export async function updateAppSettings(patch: {
     metaPixelId: patch.metaPixelId ?? current.metaPixelId,
     metaCapiToken: patch.metaCapiToken ?? current.metaCapiToken,
     gtmId: patch.gtmId ?? current.gtmId,
+    heroVideoUrl: patch.heroVideoUrl ?? current.heroVideoUrl,
+    offerDeadlineText: patch.offerDeadlineText ?? current.offerDeadlineText,
     updatedAt: new Date(),
   };
 
