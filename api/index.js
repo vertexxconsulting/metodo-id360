@@ -845,7 +845,7 @@ async function sendWelcomeOnboardingEmail(params) {
           <li style="margin-bottom:6px;">Ao finalizar as duas etapas (64 vetores pessoais + 64 executivos), os seus <strong>3 Cadernos em PDF</strong> ser\xE3o liberados imediatamente.</li>
         </ul>
       </div>
-      <p style="margin-bottom:0;">Qualquer d\xFAvida sobre seu atendimento ou sobre os livros b\xF4nus <em>Curando Almas Feridas</em> e <em>A Escada Invis\xEDvel</em>, responda diretamente ou escreva para <a href="mailto:${escapeHtml(settings.supportEmail)}" style="color:#896f3d;font-weight:700;">${escapeHtml(settings.supportEmail)}</a>.</p>
+      <p style="margin-bottom:0;">Os seus livros digitais b\xF4nus <em>Curando Almas Feridas</em> e <em>A Escada Invis\xEDvel</em> s\xE3o entregues diretamente pela plataforma da Hotmart. Para d\xFAvidas sobre o acesso ou preenchimento do Diagn\xF3stico ID360, fale com <a href="mailto:${escapeHtml(settings.supportEmail)}" style="color:#896f3d;font-weight:700;">${escapeHtml(settings.supportEmail)}</a>.</p>
     `
   });
   return dispatchEmail({
@@ -1049,7 +1049,7 @@ async function sendPurchaseConfirmationEmail(params) {
       <ul style="padding-left:18px;font-size:14px;">
         <li>Auditoria completa com 128 vetores (64 pessoais + 64 executivos)</li>
         <li>3 Cadernos Anal\xEDticos e Roteiro T\xE1tico 30-60-90 dias em PDF</li>
-        <li>2 Livros Digitais B\xF4nus liberados na \xE1rea exclusiva ap\xF3s concluir o diagn\xF3stico</li>
+        <li>2 Livros Digitais B\xF4nus entregues diretamente pela plataforma da Hotmart</li>
       </ul>
       <p style="margin-bottom:0;">Sua senha exclusiva e seu e-mail de boas-vindas s\xE3o enviados separadamente para sua caixa de entrada. Portal de acesso: <a href="${escapeHtml(accessUrl)}" style="color:#896f3d;font-weight:700;">${escapeHtml(accessUrl)}</a>.</p>
     `
@@ -1071,13 +1071,13 @@ async function sendAbandonedDiagnosticReminderEmail(params) {
   const progressText = params.answeredCount > 0 ? `Voc\xEA j\xE1 respondeu <strong>${params.answeredCount} de 128 afirma\xE7\xF5es</strong> e seu progresso est\xE1 salvo com seguran\xE7a.` : `Seu acesso exclusivo j\xE1 est\xE1 liberado e aguardando seu primeiro logon para mapear os 128 vetores.`;
   const html = wrapExecutiveLayout({
     kicker: params.stage === "48h" ? "LEMBRETE FINAL \xB7 M\xC9TODO ID360" : "SUA AUDITORIA ID360 EST\xC1 SALVA",
-    title: params.stage === "48h" ? `${params.buyerName}, falta pouco para liberar seu Dossi\xEA 360\xB0 e seus 2 B\xF4nus` : `Continue de onde parou no Diagn\xF3stico ID360, ${params.buyerName}`,
+    title: params.stage === "48h" ? `${params.buyerName}, falta pouco para liberar seu Dossi\xEA 360\xB0 em PDF` : `Continue de onde parou no Diagn\xF3stico ID360, ${params.buyerName}`,
     supportEmail: settings.supportEmail,
     rootDomain: settings.rootDomain,
     bodyHtml: `
       <p style="margin-top:0;">Ol\xE1, <strong>${escapeHtml(params.buyerName)}</strong>.</p>
       <p>${progressText}</p>
-      <p>Assim que finalizar as duas etapas (pessoal e lideran\xE7a), o sistema libera na hora seus <strong>3 Cadernos em PDF</strong>, seu plano de a\xE7\xE3o <strong>30-60-90 dias</strong> e os downloads exclusivos dos livros digitais <em>Curando Almas Feridas</em> e <em>A Escada Invis\xEDvel</em>.</p>
+      <p>Assim que finalizar as duas etapas (pessoal e lideran\xE7a), o sistema libera na hora seus <strong>3 Cadernos em PDF</strong> e seu plano de a\xE7\xE3o pr\xE1tico <strong>30-60-90 dias</strong>.</p>
       <div style="text-align:center;margin:24px 0;">
         <a href="${escapeHtml(accessUrl)}" style="display:inline-block;background:#896f3d;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:14px 28px;border-radius:10px;">RETOMAR MEU DIAGN\xD3STICO AGORA \u2192</a>
       </div>
@@ -1090,7 +1090,7 @@ async function sendAbandonedDiagnosticReminderEmail(params) {
     from: settings.welcomeSenderEmail,
     replyTo: settings.supportEmail,
     templateType,
-    subject: params.stage === "48h" ? "N\xE3o deixe seu Dossi\xEA ID360 e seus 2 b\xF4nus parados \u2014 Retome agora" : "Seu progresso no Diagn\xF3stico ID360 est\xE1 salvo \u2014 Conclua em minutos",
+    subject: params.stage === "48h" ? "N\xE3o deixe seu Dossi\xEA ID360 parado \u2014 Retome e baixe seus 3 cadernos" : "Seu progresso no Diagn\xF3stico ID360 est\xE1 salvo \u2014 Conclua em minutos",
     html
   });
 }
@@ -1545,203 +1545,6 @@ function registerAbandonedCronRoute(app2) {
   app2.post("/api/cron/abandoned-reminders", handler2);
 }
 
-// server/bonusStorage.ts
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { jwtVerify as jwtVerify3, SignJWT as SignJWT3 } from "jose";
-
-// shared/legal.ts
-var CURRENT_TERMS_LGPD_VERSION = "v1.0-2026-12";
-var BONUS_BOOK_CATALOG = [
-  {
-    slug: "curando-almas-feridas",
-    title: 'Livro Digital "Curando Almas Feridas"',
-    subtitle: "A Raiz Pessoal da Sabotagem",
-    description: "Rejei\xE7\xE3o, culpa, car\xEAncia de valida\xE7\xE3o e traumas que se disfar\xE7am de perfeccionismo, centraliza\xE7\xE3o e incapacidade de dizer n\xE3o.",
-    coverUrl: "/assets/aistudio/WhatsApp_Image_2026-12-04_at_18.03.24_675fe1e1.jpeg"
-  },
-  {
-    slug: "escada-invisivel",
-    title: 'Livro Digital "A Escada Invis\xEDvel"',
-    subtitle: "O Manual T\xE1tico de Carreira e Poder",
-    description: "As regras n\xE3o escritas do jogo do poder, posicionamento estrat\xE9gico, leitura corporativa e negocia\xE7\xE3o de alto valor.",
-    coverUrl: "/assets/aistudio/WhatsApp_Image_2026-12-04_at_18.04_ebb1d7c3.jpeg"
-  }
-];
-var TERMS_OF_USE_FULL_TEXT = `TERMOS DE USO \u2014 PLATAFORMA M\xC9TODO ID360 (${CURRENT_TERMS_LGPD_VERSION})
-
-1. LICEN\xC7A INDIVIDUAL E INTRANSFER\xCDVEL
-O acesso adquirido por meio da Hotmart concede ao comprador titular uma licen\xE7a pessoal, individual e intransfer\xEDvel para realizar o Diagn\xF3stico Comportamental ID360 (128 vetores) e acessar seus Cadernos Anal\xEDticos e b\xF4nus digitais.
-
-2. TRAVA DE SEGURAN\xC7A (1 IP E 1 DISPOSITIVO)
-Para proteger a propriedade intelectual do M\xE9todo ID360 contra rateios e compartilhamentos indevidos, o primeiro logon vincula a licen\xE7a exclusivamente a um \xFAnico endere\xE7o IP e a um \xFAnico dispositivo/navegador. Tentativas de acesso em redes ou aparelhos divergentes s\xE3o bloqueadas e registradas nos logs internos de seguran\xE7a. Trocas leg\xEDtimas de rede ou aparelho devem ser solicitadas ao suporte oficial.
-
-3. FINALIZA\xC7\xC3O \xDANICA E REIN\xCDCIO MEDIANTE SUPORTE
-Ap\xF3s a conclus\xE3o e envio das 128 afirma\xE7\xF5es (64 pessoais e 64 profissionais), o question\xE1rio \xE9 consolidado e bloqueado para preservar a integridade psicom\xE9trica do Dossi\xEA 360\xB0. Apenas os resultados e a exporta\xE7\xE3o em PDF permanecem dispon\xEDveis. Caso o titular responda incorretamente e necessite refazer, dever\xE1 solicitar o rein\xEDcio \xE0 equipe de suporte.
-
-4. MARCA D'\xC1GUA E PROPRIEDADE INTELECTUAL
-Os relat\xF3rios em PDF gerados pela plataforma carregam identifica\xE7\xE3o rastre\xE1vel do titular (nome, e-mail e IP autorizado). \xC9 proibida a reprodu\xE7\xE3o comercial, revenda ou distribui\xE7\xE3o p\xFAblica do question\xE1rio, algoritmo ou dos livros b\xF4nus sem autoriza\xE7\xE3o expressa de Patrick Teixeira.`;
-var LGPD_PRIVACY_POLICY_FULL_TEXT = `POL\xCDTICA DE PRIVACIDADE & TRATAMENTO DE DADOS \u2014 LGPD (${CURRENT_TERMS_LGPD_VERSION})
-
-1. CONTROLADOR E FINALIDADE
-Em conformidade com a Lei Geral de Prote\xE7\xE3o de Dados (Lei n\xBA 13.709/2018), os dados cadastrais (nome, e-mail, telefone) e as respostas comportamentais fornecidas nas 128 afirma\xE7\xF5es do Diagn\xF3stico ID360 s\xE3o tratados exclusivamente para:
-(a) processamento do Algoritmo de Correla\xE7\xE3o Cruzada e emiss\xE3o dos 3 Cadernos Anal\xEDticos;
-(b) autentica\xE7\xE3o segura, preven\xE7\xE3o a fraudes e auditoria de IP/dispositivo;
-(c) atendimento de suporte, lembretes de conclus\xE3o e envio de credenciais/materiais adquiridos.
-
-2. SIGILO E N\xC3O COMPARTILHAMENTO
-Suas respostas pessoais e profissionais s\xE3o tratadas com sigilo estrito e armazenadas em banco criptografado em tr\xE2nsito e em repouso. Em hip\xF3tese alguma seus dados \xEDntimos ou pontua\xE7\xF5es s\xE3o vendidos ou compartilhados com terceiros ou empregadores sem sua autoriza\xE7\xE3o expressa.
-
-3. DIREITOS DO TITULAR
-Voc\xEA pode solicitar confirma\xE7\xE3o de tratamento, exporta\xE7\xE3o de seus dados (JSON/PDF), corre\xE7\xE3o ou elimina\xE7\xE3o definitiva de sua conta entrando em contato com o suporte oficial indicado na plataforma.`;
-
-// server/bonusStorage.ts
-init_db();
-init_env();
-var SIGNED_TTL_SECONDS = 300;
-function isS3Configured() {
-  return Boolean(
-    ENV.awsEndpointUrlS3 && ENV.awsAccessKeyId && ENV.awsSecretAccessKey && ENV.bonusS3Bucket
-  );
-}
-function createS3Client() {
-  return new S3Client({
-    endpoint: ENV.awsEndpointUrlS3,
-    region: ENV.awsRegion || "us-east-1",
-    forcePathStyle: true,
-    credentials: {
-      accessKeyId: ENV.awsAccessKeyId,
-      secretAccessKey: ENV.awsSecretAccessKey
-    }
-  });
-}
-function getSigningSecret() {
-  return new TextEncoder().encode(ENV.cookieSecret);
-}
-async function storeBonusPdf(params) {
-  const catalogItem = BONUS_BOOK_CATALOG.find((b) => b.slug === params.slug);
-  const title = catalogItem?.title ?? params.slug;
-  const safeFileName = params.fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
-  if (isS3Configured()) {
-    const s3 = createS3Client();
-    const s3Key = `bonus-books/${params.slug}/${Date.now()}-${safeFileName}`;
-    await s3.send(
-      new PutObjectCommand({
-        Bucket: ENV.bonusS3Bucket,
-        Key: s3Key,
-        Body: params.pdfBuffer,
-        ContentType: "application/pdf"
-      })
-    );
-    return upsertBonusAsset({
-      slug: params.slug,
-      title,
-      fileName: safeFileName,
-      mimeType: "application/pdf",
-      sizeBytes: params.pdfBuffer.length,
-      storageProvider: "s3",
-      s3Key,
-      contentBase64: null
-    });
-  }
-  return upsertBonusAsset({
-    slug: params.slug,
-    title,
-    fileName: safeFileName,
-    mimeType: "application/pdf",
-    sizeBytes: params.pdfBuffer.length,
-    storageProvider: "postgres",
-    s3Key: null,
-    contentBase64: params.pdfBuffer.toString("base64")
-  });
-}
-async function createFiveMinuteBonusDownloadUrl(params) {
-  const asset = await getBonusAssetWithPayload(params.slug);
-  if (!asset) {
-    throw new Error("Livro b\xF4nus ainda n\xE3o foi carregado no sistema.");
-  }
-  if (asset.storageProvider === "s3" && asset.s3Key && isS3Configured()) {
-    const s3 = createS3Client();
-    const signed = await getSignedUrl(
-      s3,
-      new GetObjectCommand({
-        Bucket: ENV.bonusS3Bucket,
-        Key: asset.s3Key,
-        ResponseContentDisposition: `attachment; filename="${asset.fileName}"`
-      }),
-      { expiresIn: SIGNED_TTL_SECONDS }
-    );
-    return { url: signed, expiresInSeconds: SIGNED_TTL_SECONDS };
-  }
-  const exp = Math.floor(Date.now() / 1e3) + SIGNED_TTL_SECONDS;
-  const token = await new SignJWT3({
-    purpose: "bonus_download",
-    slug: params.slug,
-    buyerAccessId: params.buyerAccessId,
-    boundIp: params.boundIp
-  }).setProtectedHeader({ alg: "HS256", typ: "JWT" }).setExpirationTime(exp).sign(getSigningSecret());
-  return {
-    url: `/api/bonus/download?token=${encodeURIComponent(token)}`,
-    expiresInSeconds: SIGNED_TTL_SECONDS
-  };
-}
-function registerBonusDownloadRoute(app2) {
-  app2.get("/api/bonus/download", async (req, res) => {
-    const token = typeof req.query.token === "string" ? req.query.token : "";
-    const clientIp = extractClientIp(req);
-    const userAgent = extractUserAgent(req);
-    if (!token) {
-      res.status(400).send("Token de download ausente.");
-      return;
-    }
-    try {
-      const { payload } = await jwtVerify3(token, getSigningSecret(), {
-        algorithms: ["HS256"]
-      });
-      if (payload.purpose !== "bonus_download") {
-        res.status(403).send("Token inv\xE1lido.");
-        return;
-      }
-      const slug = String(payload.slug || "");
-      const buyerAccessId = Number(payload.buyerAccessId || 0);
-      const expectedIp = String(payload.boundIp || "");
-      if (expectedIp && expectedIp !== clientIp) {
-        await insertSecurityAuditLog({
-          buyerAccessId: buyerAccessId || null,
-          emailAttempted: `buyer#${buyerAccessId}`,
-          eventType: "BONUS_LINK_IP_MISMATCH_BLOCKED",
-          severity: "CRITICAL",
-          ipAddress: clientIp,
-          expectedIp,
-          userAgent,
-          detailsJson: JSON.stringify({ slug })
-        });
-        res.status(403).send(
-          "Link exclusivo bloqueado: endere\xE7o IP diferente do titular autorizado."
-        );
-        return;
-      }
-      const asset = await getBonusAssetWithPayload(slug);
-      if (!asset || !asset.contentBase64) {
-        res.status(404).send("Arquivo PDF n\xE3o encontrado.");
-        return;
-      }
-      const pdfBuffer = Buffer.from(asset.contentBase64, "base64");
-      res.setHeader("Content-Type", asset.mimeType || "application/pdf");
-      res.setHeader(
-        "Content-Disposition",
-        `attachment; filename="${asset.fileName}"`
-      );
-      res.setHeader("Cache-Control", "private, no-store, max-age=0");
-      res.status(200).send(pdfBuffer);
-    } catch {
-      res.status(403).send(
-        "Link expirado (validade de 5 minutos) ou inv\xE1lido. Gere um novo link dentro do seu painel."
-      );
-    }
-  });
-}
-
 // server/hotmartWebhook.ts
 init_db();
 
@@ -2066,6 +1869,37 @@ function registerHotmartWebhookRoute(app2) {
 
 // server/routers.ts
 import crypto3 from "node:crypto";
+
+// shared/legal.ts
+var CURRENT_TERMS_LGPD_VERSION = "v1.0-2026-12";
+var TERMS_OF_USE_FULL_TEXT = `TERMOS DE USO \u2014 PLATAFORMA M\xC9TODO ID360 (${CURRENT_TERMS_LGPD_VERSION})
+
+1. LICEN\xC7A INDIVIDUAL E INTRANSFER\xCDVEL
+O acesso adquirido por meio da Hotmart concede ao comprador titular uma licen\xE7a pessoal, individual e intransfer\xEDvel para realizar o Diagn\xF3stico Comportamental ID360 (128 vetores) e acessar seus Cadernos Anal\xEDticos e b\xF4nus digitais.
+
+2. TRAVA DE SEGURAN\xC7A (1 IP E 1 DISPOSITIVO)
+Para proteger a propriedade intelectual do M\xE9todo ID360 contra rateios e compartilhamentos indevidos, o primeiro logon vincula a licen\xE7a exclusivamente a um \xFAnico endere\xE7o IP e a um \xFAnico dispositivo/navegador. Tentativas de acesso em redes ou aparelhos divergentes s\xE3o bloqueadas e registradas nos logs internos de seguran\xE7a. Trocas leg\xEDtimas de rede ou aparelho devem ser solicitadas ao suporte oficial.
+
+3. FINALIZA\xC7\xC3O \xDANICA E REIN\xCDCIO MEDIANTE SUPORTE
+Ap\xF3s a conclus\xE3o e envio das 128 afirma\xE7\xF5es (64 pessoais e 64 profissionais), o question\xE1rio \xE9 consolidado e bloqueado para preservar a integridade psicom\xE9trica do Dossi\xEA 360\xB0. Apenas os resultados e a exporta\xE7\xE3o em PDF permanecem dispon\xEDveis. Caso o titular responda incorretamente e necessite refazer, dever\xE1 solicitar o rein\xEDcio \xE0 equipe de suporte.
+
+4. MARCA D'\xC1GUA E PROPRIEDADE INTELECTUAL
+Os relat\xF3rios em PDF gerados pela plataforma carregam identifica\xE7\xE3o rastre\xE1vel do titular (nome, e-mail e IP autorizado). \xC9 proibida a reprodu\xE7\xE3o comercial, revenda ou distribui\xE7\xE3o p\xFAblica do question\xE1rio, algoritmo ou dos livros b\xF4nus sem autoriza\xE7\xE3o expressa de Patrick Teixeira.`;
+var LGPD_PRIVACY_POLICY_FULL_TEXT = `POL\xCDTICA DE PRIVACIDADE & TRATAMENTO DE DADOS \u2014 LGPD (${CURRENT_TERMS_LGPD_VERSION})
+
+1. CONTROLADOR E FINALIDADE
+Em conformidade com a Lei Geral de Prote\xE7\xE3o de Dados (Lei n\xBA 13.709/2018), os dados cadastrais (nome, e-mail, telefone) e as respostas comportamentais fornecidas nas 128 afirma\xE7\xF5es do Diagn\xF3stico ID360 s\xE3o tratados exclusivamente para:
+(a) processamento do Algoritmo de Correla\xE7\xE3o Cruzada e emiss\xE3o dos 3 Cadernos Anal\xEDticos;
+(b) autentica\xE7\xE3o segura, preven\xE7\xE3o a fraudes e auditoria de IP/dispositivo;
+(c) atendimento de suporte, lembretes de conclus\xE3o e envio de credenciais/materiais adquiridos.
+
+2. SIGILO E N\xC3O COMPARTILHAMENTO
+Suas respostas pessoais e profissionais s\xE3o tratadas com sigilo estrito e armazenadas em banco criptografado em tr\xE2nsito e em repouso. Em hip\xF3tese alguma seus dados \xEDntimos ou pontua\xE7\xF5es s\xE3o vendidos ou compartilhados com terceiros ou empregadores sem sua autoriza\xE7\xE3o expressa.
+
+3. DIREITOS DO TITULAR
+Voc\xEA pode solicitar confirma\xE7\xE3o de tratamento, exporta\xE7\xE3o de seus dados (JSON/PDF), corre\xE7\xE3o ou elimina\xE7\xE3o definitiva de sua conta entrando em contato com o suporte oficial indicado na plataforma.`;
+
+// server/routers.ts
 import { TRPCError as TRPCError3 } from "@trpc/server";
 import { parse as parseCookieHeader2 } from "cookie";
 import { z as z2 } from "zod";
@@ -2611,53 +2445,6 @@ var appRouter = router({
       });
       return sanitizeBuyerForClient(updated);
     }),
-    listBonusBooks: publicProcedure.query(async ({ ctx }) => {
-      const { record } = await resolveBoundBuyerSession(ctx.req, ctx.res);
-      const uploaded = await listBonusAssetsMetadata();
-      const map = new Map(uploaded.map((u) => [u.slug, u]));
-      const unlocked = record.accessStatus === "COMPLETED";
-      return BONUS_BOOK_CATALOG.map((item) => {
-        const asset = map.get(item.slug);
-        return {
-          ...item,
-          unlocked,
-          available: Boolean(asset),
-          fileName: asset?.fileName ?? null,
-          sizeBytes: asset?.sizeBytes ?? null,
-          updatedAt: asset?.updatedAt ?? null
-        };
-      });
-    }),
-    getBonusDownloadUrl: publicProcedure.input(z2.object({ slug: z2.enum(["curando-almas-feridas", "escada-invisivel"]) })).mutation(async ({ ctx, input }) => {
-      const { record, currentIp, currentDeviceHash, currentUserAgent } = await resolveBoundBuyerSession(ctx.req, ctx.res);
-      if (record.accessStatus !== "COMPLETED") {
-        throw new TRPCError3({
-          code: "FORBIDDEN",
-          message: "Conclua as 128 afirma\xE7\xF5es do Diagn\xF3stico ID360 para liberar o download dos livros b\xF4nus."
-        });
-      }
-      const signed = await createFiveMinuteBonusDownloadUrl({
-        slug: input.slug,
-        buyerAccessId: record.id,
-        boundIp: record.boundIp || currentIp
-      });
-      await insertSecurityAuditLog({
-        buyerAccessId: record.id,
-        emailAttempted: record.buyerEmail,
-        eventType: "BONUS_DOWNLOAD_ISSUED",
-        severity: "INFO",
-        ipAddress: currentIp,
-        expectedIp: record.boundIp,
-        userAgent: currentUserAgent,
-        deviceHash: currentDeviceHash,
-        expectedDeviceHash: record.boundDeviceHash,
-        detailsJson: JSON.stringify({
-          slug: input.slug,
-          expiresInSeconds: signed.expiresInSeconds
-        })
-      });
-      return signed;
-    }),
     saveProgress: publicProcedure.input(
       z2.object({
         currentPhase: z2.string().max(16),
@@ -3151,66 +2938,6 @@ var appRouter = router({
     }),
     listSecurityLogs: adminProcedure.query(() => listSecurityAuditLogs()),
     listEmailLogs: adminProcedure.query(() => listEmailLogs()),
-    listBonusBooks: adminProcedure.query(async () => {
-      const uploaded = await listBonusAssetsMetadata();
-      const map = new Map(uploaded.map((u) => [u.slug, u]));
-      return BONUS_BOOK_CATALOG.map((item) => {
-        const asset = map.get(item.slug);
-        return {
-          ...item,
-          available: Boolean(asset),
-          fileName: asset?.fileName ?? null,
-          sizeBytes: asset?.sizeBytes ?? null,
-          storageProvider: asset?.storageProvider ?? null,
-          updatedAt: asset?.updatedAt ?? null
-        };
-      });
-    }),
-    uploadBonusBook: adminProcedure.input(
-      z2.object({
-        slug: z2.enum(["curando-almas-feridas", "escada-invisivel"]),
-        fileName: z2.string().min(3).max(200),
-        base64Data: z2.string().min(20)
-      })
-    ).mutation(async ({ ctx, input }) => {
-      const cleanBase64 = input.base64Data.replace(
-        /^data:application\/pdf;base64,/,
-        ""
-      );
-      const pdfBuffer = Buffer.from(cleanBase64, "base64");
-      if (pdfBuffer.length < 5 || pdfBuffer.subarray(0, 5).toString("utf8") !== "%PDF-") {
-        throw new TRPCError3({
-          code: "BAD_REQUEST",
-          message: "O arquivo enviado n\xE3o \xE9 um PDF v\xE1lido (%PDF-)."
-        });
-      }
-      if (pdfBuffer.length > 25 * 1024 * 1024) {
-        throw new TRPCError3({
-          code: "BAD_REQUEST",
-          message: "Tamanho m\xE1ximo permitido por livro PDF \xE9 de 25 MB."
-        });
-      }
-      const saved = await storeBonusPdf({
-        slug: input.slug,
-        fileName: input.fileName,
-        pdfBuffer
-      });
-      await insertSecurityAuditLog({
-        buyerAccessId: null,
-        emailAttempted: ctx.user.email || "admin",
-        eventType: "BONUS_PDF_UPLOADED",
-        severity: "INFO",
-        ipAddress: extractClientIp(ctx.req),
-        userAgent: extractUserAgent(ctx.req),
-        detailsJson: JSON.stringify({
-          slug: input.slug,
-          fileName: saved.fileName,
-          sizeBytes: saved.sizeBytes,
-          provider: saved.storageProvider
-        })
-      });
-      return saved;
-    }),
     runAbandonedRecovery: adminProcedure.mutation(async ({ ctx }) => {
       const result = await processAbandonedDiagnosticReminders();
       await insertSecurityAuditLog({
@@ -3570,7 +3297,6 @@ function createApp() {
   registerStorageProxy(app2);
   registerOAuthRoutes(app2);
   registerHotmartWebhookRoute(app2);
-  registerBonusDownloadRoute(app2);
   registerAbandonedCronRoute(app2);
   app2.use(
     "/api/trpc",

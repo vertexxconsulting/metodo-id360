@@ -181,7 +181,7 @@ export async function sendWelcomeOnboardingEmail(params: {
           <li style="margin-bottom:6px;">Ao finalizar as duas etapas (64 vetores pessoais + 64 executivos), os seus <strong>3 Cadernos em PDF</strong> serão liberados imediatamente.</li>
         </ul>
       </div>
-      <p style="margin-bottom:0;">Qualquer dúvida sobre seu atendimento ou sobre os livros bônus <em>Curando Almas Feridas</em> e <em>A Escada Invisível</em>, responda diretamente ou escreva para <a href="mailto:${escapeHtml(settings.supportEmail)}" style="color:#896f3d;font-weight:700;">${escapeHtml(settings.supportEmail)}</a>.</p>
+      <p style="margin-bottom:0;">Os seus livros digitais bônus <em>Curando Almas Feridas</em> e <em>A Escada Invisível</em> são entregues diretamente pela plataforma da Hotmart. Para dúvidas sobre o acesso ou preenchimento do Diagnóstico ID360, fale com <a href="mailto:${escapeHtml(settings.supportEmail)}" style="color:#896f3d;font-weight:700;">${escapeHtml(settings.supportEmail)}</a>.</p>
     `,
   });
 
@@ -438,7 +438,7 @@ export async function sendPurchaseConfirmationEmail(params: {
       <ul style="padding-left:18px;font-size:14px;">
         <li>Auditoria completa com 128 vetores (64 pessoais + 64 executivos)</li>
         <li>3 Cadernos Analíticos e Roteiro Tático 30-60-90 dias em PDF</li>
-        <li>2 Livros Digitais Bônus liberados na área exclusiva após concluir o diagnóstico</li>
+        <li>2 Livros Digitais Bônus entregues diretamente pela plataforma da Hotmart</li>
       </ul>
       <p style="margin-bottom:0;">Sua senha exclusiva e seu e-mail de boas-vindas são enviados separadamente para sua caixa de entrada. Portal de acesso: <a href="${escapeHtml(accessUrl)}" style="color:#896f3d;font-weight:700;">${escapeHtml(accessUrl)}</a>.</p>
     `,
@@ -479,14 +479,14 @@ export async function sendAbandonedDiagnosticReminderEmail(params: {
         : "SUA AUDITORIA ID360 ESTÁ SALVA",
     title:
       params.stage === "48h"
-        ? `${params.buyerName}, falta pouco para liberar seu Dossiê 360° e seus 2 Bônus`
+        ? `${params.buyerName}, falta pouco para liberar seu Dossiê 360° em PDF`
         : `Continue de onde parou no Diagnóstico ID360, ${params.buyerName}`,
     supportEmail: settings.supportEmail,
     rootDomain: settings.rootDomain,
     bodyHtml: `
       <p style="margin-top:0;">Olá, <strong>${escapeHtml(params.buyerName)}</strong>.</p>
       <p>${progressText}</p>
-      <p>Assim que finalizar as duas etapas (pessoal e liderança), o sistema libera na hora seus <strong>3 Cadernos em PDF</strong>, seu plano de ação <strong>30-60-90 dias</strong> e os downloads exclusivos dos livros digitais <em>Curando Almas Feridas</em> e <em>A Escada Invisível</em>.</p>
+      <p>Assim que finalizar as duas etapas (pessoal e liderança), o sistema libera na hora seus <strong>3 Cadernos em PDF</strong> e seu plano de ação prático <strong>30-60-90 dias</strong>.</p>
       <div style="text-align:center;margin:24px 0;">
         <a href="${escapeHtml(accessUrl)}" style="display:inline-block;background:#896f3d;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:14px 28px;border-radius:10px;">RETOMAR MEU DIAGNÓSTICO AGORA →</a>
       </div>
@@ -502,7 +502,7 @@ export async function sendAbandonedDiagnosticReminderEmail(params: {
     templateType,
     subject:
       params.stage === "48h"
-        ? "Não deixe seu Dossiê ID360 e seus 2 bônus parados — Retome agora"
+        ? "Não deixe seu Dossiê ID360 parado — Retome e baixe seus 3 cadernos"
         : "Seu progresso no Diagnóstico ID360 está salvo — Conclua em minutos",
     html,
   });

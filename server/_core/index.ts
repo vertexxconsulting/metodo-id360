@@ -12,7 +12,6 @@ import path from "path";
 import { fileURLToPath } from "node:url";
 import { ALLOWED_CORS_ORIGINS } from "../../shared/domains";
 import { registerAbandonedCronRoute } from "../abandonedCron";
-import { registerBonusDownloadRoute } from "../bonusStorage";
 import { registerHotmartWebhookRoute } from "../hotmartWebhook";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
@@ -75,7 +74,6 @@ export function createApp(): Express {
   registerStorageProxy(app);
   registerOAuthRoutes(app);
   registerHotmartWebhookRoute(app);
-  registerBonusDownloadRoute(app);
   registerAbandonedCronRoute(app);
 
   app.use(

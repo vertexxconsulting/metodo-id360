@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   Ban,
-  BookOpen,
   CheckCircle2,
   ChevronDown,
   Copy,
@@ -424,9 +423,6 @@ export default function Internal() {
   const adminSettingsQuery = trpc.settings.getAdmin.useQuery(undefined, {
     enabled: isAdmin,
   });
-  const bonusBooksAdminQuery = trpc.admin.listBonusBooks.useQuery(undefined, {
-    enabled: isAdmin,
-  });
 
   // Settings Form State
   const [formSettings, setFormSettings] = useState({
@@ -592,14 +588,6 @@ export default function Internal() {
     onError: (err) => toast.error(err.message),
   });
 
-  const uploadBonusBook = trpc.admin.uploadBonusBook.useMutation({
-    onSuccess: async () => {
-      await bonusBooksAdminQuery.refetch();
-      toast.success("Livro PDF bônus salvo no cofre privado com sucesso!");
-    },
-    onError: (err) => toast.error(err.message),
-  });
-
   const runAbandonedRecovery = trpc.admin.runAbandonedRecovery.useMutation({
     onSuccess: async (res) => {
       await refreshAll();
@@ -609,28 +597,6 @@ export default function Internal() {
     },
     onError: (err) => toast.error(err.message),
   });
-
-  const handleBonusPdfFile = (
-    slug: "curando-almas-feridas" | "escada-invisivel",
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.name.toLowerCase().endsWith(".pdf")) {
-      toast.error("Envie apenas arquivos em formato PDF.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = String(reader.result || "");
-      uploadBonusBook.mutate({
-        slug,
-        fileName: file.name,
-        base64Data: result,
-      });
-    };
-    reader.readAsDataURL(file);
-  };
 
   const sendTestEmail = trpc.admin.sendTestEmail.useMutation({
     onSuccess: async (res) => {
@@ -1081,7 +1047,7 @@ export default function Internal() {
             onClick={() => setActiveTab("growth")}
             className={`tab-pill ${activeTab === "growth" ? "active" : ""}`}
           >
-            Bônus PDF, Upsell & Pixel
+            Upsell, Vídeo & Pixel
           </button>
           <button
             type="button"
@@ -1891,79 +1857,10 @@ export default function Internal() {
         )}
 
         {/* =========================================================
-            TAB 4: BONUS PDF VAULT, DYNAMIC UPSELL & META PIXEL/CAPI
+            TAB 4: DYNAMIC UPSELL, HERO VIDEO & META PIXEL/CAPI
            ========================================================= */}
         {activeTab === "growth" && (
           <div className="mt-6 space-y-6">
-            {/* Bonus Books Upload */}
-            <div className="bg-white border border-[#dce1e7] rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
-              <div>
-                <span className="section-kicker">
-                  <BookOpen size={13} /> Entrega Privada Pós-Diagnóstico
-                </span>
-                <h2 className="text-lg font-extrabold text-[#1a293f] mt-1">
-                  Livros Digitais Bônus (Links Expiram em 5 Minutos por IP)
-                </h2>
-                <p className="text-xs text-[#404751] m-0">
-                  Faça o upload dos PDFs oficiais. Eles ficam armazenados em cofre privado e só são liberados para compradores que concluírem as 128 questões.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {(bonusBooksAdminQuery.data || []).map((book) => (
-                  <div
-                    key={book.slug}
-                    className="p-4 rounded-xl bg-[#f8f9fb] border border-[#dce1e7] space-y-3"
-                  >
-                    <div className="flex items-start gap-3">
-                      <img
-                        src={book.coverUrl}
-                        alt={book.title}
-                        className="w-16 h-20 object-cover rounded-lg border border-[#896f3d] shrink-0"
-                      />
-                      <div className="text-xs space-y-1">
-                        <strong className="text-sm text-[#1a293f] block">
-                          {book.title}
-                        </strong>
-                        {book.available ? (
-                          <div className="text-emerald-800 font-semibold">
-                            ✓ Arquivo ativo: {book.fileName} (
-                            {Math.round((book.sizeBytes || 0) / 1024)} KB ·{" "}
-                            {book.storageProvider})
-                          </div>
-                        ) : (
-                          <div className="text-amber-800 font-semibold">
-                            Aguardando upload do PDF
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#1a293f] hover:bg-[#896f3d] text-white text-xs font-bold cursor-pointer transition">
-                      <Upload size={13} />
-                      <span>
-                        {uploadBonusBook.isPending
-                          ? "Enviando PDF..."
-                          : book.available
-                            ? "Substituir PDF"
-                            : "Enviar PDF"}
-                      </span>
-                      <input
-                        type="file"
-                        accept=".pdf,application/pdf"
-                        className="hidden"
-                        onChange={(e) =>
-                          handleBonusPdfFile(
-                            book.slug as "curando-almas-feridas" | "escada-invisivel",
-                            e
-                          )
-                        }
-                      />
-                    </label>
-                  </div>
-                ))}
-              </div>
-            </div>
-
             {/* Dynamic Upsell & Pixel/GTM Config */}
             <div className="bg-white border border-[#dce1e7] rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
               <div>
@@ -2109,7 +2006,7 @@ export default function Internal() {
                   <Save size={15} />{" "}
                   {updateSettings.isPending
                     ? "Salvando..."
-                    : "Salvar Bônus, Upsell & Pixel"}
+                    : "Salvar Upsell, Vídeo & Pixel"}
                 </button>
               </div>
             </div>

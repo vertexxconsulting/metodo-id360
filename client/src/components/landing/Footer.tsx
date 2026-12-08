@@ -16,7 +16,7 @@ export default function Footer({ supportEmail = "suporte@patrickteixeira.com" }:
     },
     suporte: {
       title: "Central de Suporte ao Executivo ID360",
-      body: `Para dúvidas sobre o acesso à plataforma, emissão do seu Dossiê em PDF, reinício de diagnóstico ou download dos dois livros digitais bônus inclusos, nossa equipe atende pelo e-mail ${supportEmail}.`,
+      body: `Para dúvidas sobre o acesso à plataforma, emissão do seu Dossiê em PDF ou reinício de diagnóstico, nossa equipe atende pelo e-mail ${supportEmail}. Os dois livros digitais bônus inclusos na compra são entregues diretamente pela plataforma da Hotmart.`,
     },
   };
 

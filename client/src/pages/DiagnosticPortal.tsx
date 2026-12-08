@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   Check,
   CheckCircle2,
   Download,
@@ -154,11 +153,6 @@ export default function DiagnosticPortal({ buyer }: { buyer: BuyerSessionData })
   const settingsQuery = trpc.settings.getPublic.useQuery(undefined, { retry: false });
   const supportEmail = settingsQuery.data?.supportEmail || "suporte@patrickteixeira.com";
 
-  const bonusBooksQuery = trpc.buyer.listBonusBooks.useQuery(undefined, {
-    enabled: isCompletedLocked,
-    retry: false,
-  });
-
   const acceptTermsMutation = trpc.buyer.acceptTermsAndStart.useMutation({
     onSuccess: (updatedBuyer) => {
       utils.buyer.me.setData(undefined, updatedBuyer);
@@ -167,16 +161,6 @@ export default function DiagnosticPortal({ buyer }: { buyer: BuyerSessionData })
     },
     onError: (err) => {
       toast.error(err.message || "Não foi possível registrar o aceite dos termos.");
-    },
-  });
-
-  const downloadBonusMutation = trpc.buyer.getBonusDownloadUrl.useMutation({
-    onSuccess: (res) => {
-      window.open(res.url, "_blank", "noopener,noreferrer");
-      toast.success("Link exclusivo liberado (válido por 5 minutos para o seu IP).");
-    },
-    onError: (err) => {
-      toast.error(err.message || "Não foi possível liberar o download deste livro.");
     },
   });
 
@@ -1103,66 +1087,6 @@ export default function DiagnosticPortal({ buyer }: { buyer: BuyerSessionData })
           fullReport={fullEditorialReport}
           onExportJSON={handleExportJSON}
         />
-
-        {/* Private Bonus Books Vault (5-minute IP-bound signed links) */}
-        <section className="no-print mt-8 bg-white border border-[#dce1e7] rounded-2xl p-6 shadow-xs space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e6eaef] pb-3">
-            <div>
-              <span className="section-kicker">
-                <BookOpen size={13} /> BÔNUS INCLUSOS · ÁREA EXCLUSIVA
-              </span>
-              <h3 className="text-lg font-extrabold text-[#1a293f] m-0 mt-0.5">
-                Seus 2 Livros Digitais Bônus
-              </h3>
-            </div>
-            <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-md bg-[#faf7f0] text-[#896f3d] border border-[#e2d5be]">
-              Links protegidos · expiram em 5 min · vinculados ao seu IP
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {(bonusBooksQuery.data || []).map((book) => (
-              <div
-                key={book.slug}
-                className="flex gap-4 items-center p-4 rounded-xl bg-[#f8f9fb] border border-[#dce1e7]"
-              >
-                <img
-                  src={book.coverUrl}
-                  alt={book.title}
-                  className="w-20 h-24 object-cover rounded-lg border border-[#896f3d] shrink-0"
-                />
-                <div className="flex-1 min-w-0 space-y-1.5">
-                  <div className="text-[10px] font-mono font-bold uppercase text-[#896f3d]">
-                    {book.subtitle}
-                  </div>
-                  <h4 className="text-sm font-extrabold text-[#1a293f] m-0">
-                    {book.title}
-                  </h4>
-                  <p className="text-xs text-[#404751] m-0 leading-relaxed line-clamp-2">
-                    {book.description}
-                  </p>
-                  {book.available ? (
-                    <button
-                      type="button"
-                      disabled={downloadBonusMutation.isPending}
-                      onClick={() =>
-                        downloadBonusMutation.mutate({ slug: book.slug })
-                      }
-                      className="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1a293f] hover:bg-[#896f3d] text-white text-xs font-bold cursor-pointer transition"
-                    >
-                      <Download size={13} />
-                      <span>Baixar PDF Exclusivo</span>
-                    </button>
-                  ) : (
-                    <span className="inline-block text-[11px] text-[#646d7a] italic">
-                      PDF em atualização pela equipe · solicite em {supportEmail}
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
 
         {/* Dynamic High-Ticket Upsell / Mentorship CTA based on lowest 360° dimensions */}
         {settingsQuery.data?.upsellEnabled !== false && (

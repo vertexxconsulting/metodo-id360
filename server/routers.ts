@@ -1,13 +1,12 @@
 import crypto from "node:crypto";
 import { COOKIE_NAME, ONE_YEAR_MS } from "../shared/const";
 import { COOKIE_NAMES } from "../shared/domains";
-import { BONUS_BOOK_CATALOG, CURRENT_TERMS_LGPD_VERSION } from "../shared/legal";
+import { CURRENT_TERMS_LGPD_VERSION } from "../shared/legal";
 import { TRPCError } from "@trpc/server";
 import { parse as parseCookieHeader } from "cookie";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { processAbandonedDiagnosticReminders } from "./abandonedCron";
-import { createFiveMinuteBonusDownloadUrl, storeBonusPdf } from "./bonusStorage";
 import {
   createBuyerAccess,
   getAdminOverviewStats,
@@ -17,7 +16,6 @@ import {
   getBuyerAccessesByEmail,
   insertLead,
   insertSecurityAuditLog,
-  listBonusAssetsMetadata,
   listBuyerAccesses,
   listEmailLogs,
   listLeads,
@@ -503,64 +501,6 @@ export const appRouter = router({
         });
 
         return sanitizeBuyerForClient(updated);
-      }),
-
-    listBonusBooks: publicProcedure.query(async ({ ctx }) => {
-      const { record } = await resolveBoundBuyerSession(ctx.req, ctx.res);
-      const uploaded = await listBonusAssetsMetadata();
-      const map = new Map(uploaded.map((u) => [u.slug, u]));
-      const unlocked = record.accessStatus === "COMPLETED";
-
-      return BONUS_BOOK_CATALOG.map((item) => {
-        const asset = map.get(item.slug);
-        return {
-          ...item,
-          unlocked,
-          available: Boolean(asset),
-          fileName: asset?.fileName ?? null,
-          sizeBytes: asset?.sizeBytes ?? null,
-          updatedAt: asset?.updatedAt ?? null,
-        };
-      });
-    }),
-
-    getBonusDownloadUrl: publicProcedure
-      .input(z.object({ slug: z.enum(["curando-almas-feridas", "escada-invisivel"]) }))
-      .mutation(async ({ ctx, input }) => {
-        const { record, currentIp, currentDeviceHash, currentUserAgent } =
-          await resolveBoundBuyerSession(ctx.req, ctx.res);
-
-        if (record.accessStatus !== "COMPLETED") {
-          throw new TRPCError({
-            code: "FORBIDDEN",
-            message:
-              "Conclua as 128 afirmações do Diagnóstico ID360 para liberar o download dos livros bônus.",
-          });
-        }
-
-        const signed = await createFiveMinuteBonusDownloadUrl({
-          slug: input.slug,
-          buyerAccessId: record.id,
-          boundIp: record.boundIp || currentIp,
-        });
-
-        await insertSecurityAuditLog({
-          buyerAccessId: record.id,
-          emailAttempted: record.buyerEmail,
-          eventType: "BONUS_DOWNLOAD_ISSUED",
-          severity: "INFO",
-          ipAddress: currentIp,
-          expectedIp: record.boundIp,
-          userAgent: currentUserAgent,
-          deviceHash: currentDeviceHash,
-          expectedDeviceHash: record.boundDeviceHash,
-          detailsJson: JSON.stringify({
-            slug: input.slug,
-            expiresInSeconds: signed.expiresInSeconds,
-          }),
-        });
-
-        return signed;
       }),
 
     saveProgress: publicProcedure
@@ -1182,73 +1122,6 @@ export const appRouter = router({
 
     listSecurityLogs: adminProcedure.query(() => listSecurityAuditLogs()),
     listEmailLogs: adminProcedure.query(() => listEmailLogs()),
-
-    listBonusBooks: adminProcedure.query(async () => {
-      const uploaded = await listBonusAssetsMetadata();
-      const map = new Map(uploaded.map((u) => [u.slug, u]));
-      return BONUS_BOOK_CATALOG.map((item) => {
-        const asset = map.get(item.slug);
-        return {
-          ...item,
-          available: Boolean(asset),
-          fileName: asset?.fileName ?? null,
-          sizeBytes: asset?.sizeBytes ?? null,
-          storageProvider: asset?.storageProvider ?? null,
-          updatedAt: asset?.updatedAt ?? null,
-        };
-      });
-    }),
-
-    uploadBonusBook: adminProcedure
-      .input(
-        z.object({
-          slug: z.enum(["curando-almas-feridas", "escada-invisivel"]),
-          fileName: z.string().min(3).max(200),
-          base64Data: z.string().min(20),
-        })
-      )
-      .mutation(async ({ ctx, input }) => {
-        const cleanBase64 = input.base64Data.replace(
-          /^data:application\/pdf;base64,/,
-          ""
-        );
-        const pdfBuffer = Buffer.from(cleanBase64, "base64");
-        if (pdfBuffer.length < 5 || pdfBuffer.subarray(0, 5).toString("utf8") !== "%PDF-") {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "O arquivo enviado não é um PDF válido (%PDF-).",
-          });
-        }
-        if (pdfBuffer.length > 25 * 1024 * 1024) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "Tamanho máximo permitido por livro PDF é de 25 MB.",
-          });
-        }
-
-        const saved = await storeBonusPdf({
-          slug: input.slug,
-          fileName: input.fileName,
-          pdfBuffer,
-        });
-
-        await insertSecurityAuditLog({
-          buyerAccessId: null,
-          emailAttempted: ctx.user.email || "admin",
-          eventType: "BONUS_PDF_UPLOADED",
-          severity: "INFO",
-          ipAddress: extractClientIp(ctx.req),
-          userAgent: extractUserAgent(ctx.req),
-          detailsJson: JSON.stringify({
-            slug: input.slug,
-            fileName: saved.fileName,
-            sizeBytes: saved.sizeBytes,
-            provider: saved.storageProvider,
-          }),
-        });
-
-        return saved;
-      }),
 
     runAbandonedRecovery: adminProcedure.mutation(async ({ ctx }) => {
       const result = await processAbandonedDiagnosticReminders();
