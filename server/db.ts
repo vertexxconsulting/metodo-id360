@@ -209,6 +209,7 @@ const DEFAULT_SETTINGS = {
   gtmId: ENV.gtmId,
   heroVideoUrl: "",
   offerDeadlineText: "",
+  hotmartHottok: ENV.hotmartHottok,
   updatedAt: new Date(),
 };
 
@@ -245,6 +246,7 @@ export async function getAppSettings() {
           gtmId: ENV.gtmId,
           heroVideoUrl: "",
           offerDeadlineText: "",
+          hotmartHottok: ENV.hotmartHottok,
         })
         .returning();
       if (inserted[0]) return inserted[0];
@@ -276,6 +278,7 @@ export async function updateAppSettings(patch: {
   gtmId?: string;
   heroVideoUrl?: string;
   offerDeadlineText?: string;
+  hotmartHottok?: string;
 }) {
   const db = requireDb(await getDb());
   const current = await getAppSettings();
@@ -300,6 +303,7 @@ export async function updateAppSettings(patch: {
     gtmId: patch.gtmId ?? current.gtmId,
     heroVideoUrl: patch.heroVideoUrl ?? current.heroVideoUrl,
     offerDeadlineText: patch.offerDeadlineText ?? current.offerDeadlineText,
+    hotmartHottok: patch.hotmartHottok ?? current.hotmartHottok,
     updatedAt: new Date(),
   };
 

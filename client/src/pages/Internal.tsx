@@ -10,6 +10,7 @@ import {
   Database,
   Download,
   Eye,
+  EyeOff,
   FileJson,
   FileText,
   KeyRound,
@@ -450,8 +451,10 @@ export default function Internal() {
     gtmId: "",
     heroVideoUrl: "",
     offerDeadlineText: "",
+    hotmartHottok: "",
   });
   const [testEmailTo, setTestEmailTo] = useState("");
+  const [showHottok, setShowHottok] = useState(false);
 
   useEffect(() => {
     if (adminSettingsQuery.data) {
@@ -476,6 +479,7 @@ export default function Internal() {
         gtmId: adminSettingsQuery.data.gtmId,
         heroVideoUrl: adminSettingsQuery.data.heroVideoUrl,
         offerDeadlineText: adminSettingsQuery.data.offerDeadlineText,
+        hotmartHottok: adminSettingsQuery.data.hotmartHottok || "",
       });
     }
   }, [adminSettingsQuery.data]);
@@ -2118,12 +2122,23 @@ export default function Internal() {
         {activeTab === "settings" && (
           <div className="mt-6 space-y-6">
             {/* Hotmart Webhook Box */}
-            <div className="bg-[#1a293f] text-white rounded-2xl p-5 sm:p-6 border-2 border-[#896f3d] space-y-3">
-              <div className="text-[11px] font-mono font-bold uppercase text-[#d4b475]">
-                INTEGRAÇÃO HOTMART (WEBHOOK 2.0)
+            <div className="bg-[#1a293f] text-white rounded-2xl p-5 sm:p-6 border-2 border-[#896f3d] space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[11px] font-mono font-bold uppercase text-[#d4b475]">
+                  INTEGRAÇÃO HOTMART (WEBHOOK 2.0)
+                </div>
+                {formSettings.hotmartHottok.trim() ? (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#e8f4ee] text-[#1f5f3b]">
+                    <ShieldCheck size={13} /> Trava Hottok Ativa
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900">
+                    <AlertTriangle size={13} /> Sem Hottok configurado
+                  </span>
+                )}
               </div>
               <h2 className="text-lg font-extrabold text-white m-0">
-                URL de Webhook para Liberação Automática
+                URL de Webhook & Chave Secreta (HOTMART_HOTTOK)
               </h2>
               <p className="text-xs text-zinc-300 m-0 leading-relaxed">
                 Cadastre esta URL no painel da Hotmart (Ferramentas → Webhook / API e Notificações) para os eventos <code>PURCHASE_APPROVED</code>, <code>PURCHASE_COMPLETE</code>, <code>PURCHASE_REFUNDED</code> e <code>PURCHASE_CHARGEBACK</code>.
@@ -2142,6 +2157,53 @@ export default function Internal() {
                 >
                   <Copy size={13} /> Copiar URL
                 </button>
+              </div>
+
+              <div className="pt-2 border-t border-[#404751] space-y-2">
+                <label className="block text-xs font-bold text-[#e5cfa3]">
+                  Chave Secreta Hotmart (HOTMART_HOTTOK — copiada em Ferramentas → Webhook na Hotmart)
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 min-w-[240px]">
+                    <input
+                      type={showHottok ? "text" : "password"}
+                      value={formSettings.hotmartHottok}
+                      onChange={(e) =>
+                        setFormSettings((s) => ({
+                          ...s,
+                          hotmartHottok: e.target.value,
+                        }))
+                      }
+                      placeholder="Cole aqui sua chave Hottok da Hotmart..."
+                      className="w-full bg-[#101a29] border border-[#404751] focus:border-[#896f3d] rounded-xl pl-3.5 pr-10 py-2.5 text-xs font-mono text-white focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowHottok((v) => !v)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white cursor-pointer"
+                      aria-label={showHottok ? "Ocultar chave" : "Mostrar chave"}
+                    >
+                      {showHottok ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={updateSettings.isPending}
+                    onClick={() =>
+                      updateSettings.mutate({
+                        ...formSettings,
+                        hotmartHottok: formSettings.hotmartHottok.trim(),
+                      })
+                    }
+                    className="px-4 py-2.5 rounded-xl bg-[#896f3d] hover:bg-[#9e8147] text-white text-xs font-bold cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <Save size={14} />{" "}
+                    {updateSettings.isPending ? "Salvando..." : "Salvar Hottok"}
+                  </button>
+                </div>
+                <p className="text-[11px] text-zinc-300 m-0">
+                  Assim que salvar, qualquer requisição para <code>/api/webhooks/hotmart</code> sem essa chave exata será bloqueada (HTTP 401) e registrada na aba de Segurança.
+                </p>
               </div>
             </div>
 

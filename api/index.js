@@ -66,6 +66,7 @@ var init_schema = __esm({
       gtmId: varchar("gtmId", { length: 64 }).notNull().default(""),
       heroVideoUrl: text("heroVideoUrl").notNull().default(""),
       offerDeadlineText: varchar("offerDeadlineText", { length: 240 }).notNull().default(""),
+      hotmartHottok: text("hotmartHottok").notNull().default(""),
       updatedAt: timestamp("updatedAt").defaultNow().notNull()
     });
     buyerAccesses = pgTable("buyerAccesses", {
@@ -405,7 +406,8 @@ async function getAppSettings() {
         metaCapiToken: ENV.metaCapiToken,
         gtmId: ENV.gtmId,
         heroVideoUrl: "",
-        offerDeadlineText: ""
+        offerDeadlineText: "",
+        hotmartHottok: ENV.hotmartHottok
       }).returning();
       if (inserted[0]) return inserted[0];
     }
@@ -438,6 +440,7 @@ async function updateAppSettings(patch) {
     gtmId: patch.gtmId ?? current.gtmId,
     heroVideoUrl: patch.heroVideoUrl ?? current.heroVideoUrl,
     offerDeadlineText: patch.offerDeadlineText ?? current.offerDeadlineText,
+    hotmartHottok: patch.hotmartHottok ?? current.hotmartHottok,
     updatedAt: /* @__PURE__ */ new Date()
   };
   const existing = await db.select({ id: appSettings.id }).from(appSettings).orderBy(asc(appSettings.id)).limit(1);
@@ -663,6 +666,7 @@ var init_db = __esm({
       gtmId: ENV.gtmId,
       heroVideoUrl: "",
       offerDeadlineText: "",
+      hotmartHottok: ENV.hotmartHottok,
       updatedAt: /* @__PURE__ */ new Date()
     };
   }
@@ -1879,9 +1883,11 @@ function registerHotmartWebhookRoute(app2) {
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const parsed = parseHotmartBody(body);
     const headerHottok = String(req.headers["x-hotmart-hottok"] || "");
-    const providedHottok = headerHottok || parsed?.hottok || String(body.hottok || "");
-    if (ENV.hotmartHottok) {
-      if (!providedHottok || !timingSafeStringEqual(providedHottok, ENV.hotmartHottok)) {
+    const providedHottok = (headerHottok || parsed?.hottok || String(body.hottok || "")).trim();
+    const settings = await getAppSettings();
+    const expectedHottok = (settings.hotmartHottok || ENV.hotmartHottok || "").trim();
+    if (expectedHottok) {
+      if (!providedHottok || !timingSafeStringEqual(providedHottok, expectedHottok)) {
         await insertSecurityAuditLog({
           buyerAccessId: null,
           emailAttempted: parsed?.buyerEmail || "unknown",
@@ -2419,7 +2425,8 @@ var appRouter = router({
         metaCapiToken: z2.string().max(1e3).optional(),
         gtmId: z2.string().max(64).optional(),
         heroVideoUrl: z2.string().max(1e3).optional(),
-        offerDeadlineText: z2.string().max(240).optional()
+        offerDeadlineText: z2.string().max(240).optional(),
+        hotmartHottok: z2.string().max(512).optional()
       })
     ).mutation(({ input }) => updateAppSettings(input)),
     updateWhatsapp: adminProcedure.input(z2.object({ whatsappNumber: z2.string().max(32) })).mutation(({ input }) => saveAppSettings(input.whatsappNumber.trim()))

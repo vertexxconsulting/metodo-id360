@@ -83,6 +83,7 @@ export const appSettings = pgTable("appSettings", {
   offerDeadlineText: varchar("offerDeadlineText", { length: 240 })
     .notNull()
     .default(""),
+  hotmartHottok: text("hotmartHottok").notNull().default(""),
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
 });
 

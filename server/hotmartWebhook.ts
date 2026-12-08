@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from "express";
 import {
   createBuyerAccess,
+  getAppSettings,
   getBuyerAccessByTransactionId,
   insertSecurityAuditLog,
   updateBuyerAccessById,
@@ -164,12 +165,23 @@ export function registerHotmartWebhookRoute(app: Express) {
 
     const parsed = parseHotmartBody(body);
     const headerHottok = String(req.headers["x-hotmart-hottok"] || "");
-    const providedHottok = headerHottok || parsed?.hottok || String(body.hottok || "");
+    const providedHottok = (
+      headerHottok ||
+      parsed?.hottok ||
+      String(body.hottok || "")
+    ).trim();
 
-    if (ENV.hotmartHottok) {
+    const settings = await getAppSettings();
+    const expectedHottok = (
+      settings.hotmartHottok ||
+      ENV.hotmartHottok ||
+      ""
+    ).trim();
+
+    if (expectedHottok) {
       if (
         !providedHottok ||
-        !timingSafeStringEqual(providedHottok, ENV.hotmartHottok)
+        !timingSafeStringEqual(providedHottok, expectedHottok)
       ) {
         await insertSecurityAuditLog({
           buyerAccessId: null,

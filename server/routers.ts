@@ -285,6 +285,7 @@ export const appRouter = router({
           gtmId: z.string().max(64).optional(),
           heroVideoUrl: z.string().max(1000).optional(),
           offerDeadlineText: z.string().max(240).optional(),
+          hotmartHottok: z.string().max(512).optional(),
         })
       )
       .mutation(({ input }) => updateAppSettings(input)),
