@@ -2042,7 +2042,7 @@ export default function Internal() {
                         heroVideoUrl: e.target.value,
                       }))
                     }
-                    placeholder="https://www.youtube.com/watch?v=... (vazio = exibe briefing interativo animado)"
+                    placeholder="https://www.youtube.com/watch?v=... (vazio = bloco de vídeo fica oculto na página)"
                   />
                 </label>
                 <label className="field-label md:col-span-2">

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
@@ -6,8 +6,6 @@ import {
   Compass,
   Crosshair,
   Layers,
-  Pause,
-  Play,
   ShieldCheck,
   Video,
 } from "lucide-react";
@@ -17,45 +15,6 @@ import {
   calculateCrossCorrelationMetrics,
   getWeeklyOfferDeadlineLabel,
 } from "@/data/landingData";
-
-const BRIEFING_CHAPTERS = [
-  {
-    id: 0,
-    time: "00:00",
-    duration: "30s",
-    title: "Por que você trabalha no limite e continua travado",
-    script:
-      "Você entrega resultado técnico e resolve incêndios o dia inteiro, mas na hora de ser promovido, cobrar firme ou escalar ganhos, parece existir um teto invisível.",
-    takeaway: "A raiz raramente é falta de curso técnico — é um bloqueio emocional cobrando pedágio.",
-  },
-  {
-    id: 1,
-    time: "00:30",
-    duration: "35s",
-    title: "Por que o ID360 NÃO é mais um teste tipo DISC",
-    script:
-      "Testes comuns de RH só colocam um rótulo no seu perfil dentro da empresa. Eles nunca olham para quem você é fora do crachá — seus medos de rejeição, culpa e limites.",
-    takeaway: "Rotular perfil não destrava promoção nem faturamento. Cruzar causa e efeito sim.",
-  },
-  {
-    id: 2,
-    time: "01:05",
-    duration: "35s",
-    title: "O cruzamento real: 64 vetores pessoais × 64 de liderança",
-    script:
-      "O algoritmo do ID360 cruza sua base emocional com 8 dimensões de liderança (delegação, conflito, decisão sob pressão) e expõe exatamente onde sua vida pessoal drena sua autoridade.",
-    takeaway: "Você enxerga o vazamento exato com nota de 0 a 100 e detector de contradições.",
-  },
-  {
-    id: 3,
-    time: "01:40",
-    duration: "20s",
-    title: "O que você recebe na hora após concluir (em PDF)",
-    script:
-      "Ao finalizar em ~20 minutos, você baixa os 3 Cadernos Analíticos com sua Rota Prática de 30-60-90 dias + os 2 livros bônus por R$ 47 no Pix ou Cartão.",
-    takeaway: "De R$ 197 por R$ 47 · Liberação imediata + Garantia incondicional de 7 dias.",
-  },
-] as const;
 
 function resolveVideoEmbed(rawUrl?: string | null): { type: "iframe" | "video"; src: string } | null {
   const url = (rawUrl || "").trim();
@@ -105,22 +64,11 @@ export default function Hero({
   offerDeadlineText?: string;
 }) {
   const [selectedAxisIndex, setSelectedAxisIndex] = useState<number>(0);
-  const [activeChapter, setActiveChapter] = useState<number>(0);
-  const [isPlayingBriefing, setIsPlayingBriefing] = useState<boolean>(false);
-
-  useEffect(() => {
-    if (!isPlayingBriefing) return;
-    const timer = setInterval(() => {
-      setActiveChapter((prev) => (prev + 1) % BRIEFING_CHAPTERS.length);
-    }, 6000);
-    return () => clearInterval(timer);
-  }, [isPlayingBriefing]);
 
   const metrics = calculateCrossCorrelationMetrics(RADAR_AXES);
   const activeAxis = RADAR_AXES[selectedAxisIndex] || RADAR_AXES[0];
   const resolvedVideo = resolveVideoEmbed(heroVideoUrl);
   const deadlineLabel = getWeeklyOfferDeadlineLabel(offerDeadlineText);
-  const currentChapter = BRIEFING_CHAPTERS[activeChapter] || BRIEFING_CHAPTERS[0];
 
   return (
     <section
@@ -214,7 +162,11 @@ export default function Hero({
         id="top"
         className="relative z-10 max-w-[1560px] mx-auto px-6 sm:px-8 pt-8 pb-12 lg:pt-12 lg:pb-16"
       >
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+        <div
+          className={`grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 ${
+            resolvedVideo ? "items-start" : "items-center"
+          }`}
+        >
           {/* Left Column: High-Impact Pain Copy + Price Anchor CTA */}
           <motion.div
             initial={false}
@@ -288,28 +240,27 @@ export default function Hero({
             </div>
           </motion.div>
 
-          {/* Right Column: 2-Min Video + Mobile-Legible Cross-Correlation Breakdown */}
+          {/* Right Column: Optional Video (only when heroVideoUrl is configured) + Mobile-Legible Cross-Correlation Breakdown */}
           <motion.div
             initial={false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
             className="lg:col-span-6 space-y-4"
           >
-            {/* 2-Minute Video Explaining Pessoal x Profissional (Why it is NOT a DISC) */}
-            <div className="bg-[#101a29] border-2 border-[#896f3d]/80 rounded-2xl overflow-hidden shadow-2xl">
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-[#1a293f] border-b border-[#404751]">
-                <div className="flex items-center gap-2">
-                  <Video className="w-4 h-4 text-[#d4b475] shrink-0" aria-hidden="true" />
-                  <span className="text-xs font-mono font-bold text-white">
-                    EXPLICAÇÃO EM 2 MINUTOS · POR QUE NÃO É UM DISC
+            {resolvedVideo && (
+              <div className="bg-[#101a29] border-2 border-[#896f3d]/80 rounded-2xl overflow-hidden shadow-2xl">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-[#1a293f] border-b border-[#404751]">
+                  <div className="flex items-center gap-2">
+                    <Video className="w-4 h-4 text-[#d4b475] shrink-0" aria-hidden="true" />
+                    <span className="text-xs font-mono font-bold text-white">
+                      EXPLICAÇÃO EM 2 MINUTOS · POR QUE NÃO É UM DISC
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-[#896f3d]/25 text-[#e5cfa3] border border-[#896f3d]/50">
+                    Pessoal × Profissional
                   </span>
                 </div>
-                <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-[#896f3d]/25 text-[#e5cfa3] border border-[#896f3d]/50">
-                  Pessoal × Profissional
-                </span>
-              </div>
 
-              {resolvedVideo ? (
                 <div className="relative w-full aspect-video bg-black">
                   {resolvedVideo.type === "video" ? (
                     <video
@@ -328,75 +279,10 @@ export default function Hero({
                     />
                   )}
                 </div>
-              ) : (
-                <div className="p-4 sm:p-5 space-y-4 bg-[radial-gradient(circle_at_top_right,rgba(137,111,61,0.18),transparent_65%)]">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src="/assets/aistudio/IMG_2440_d0733567.PNG"
-                        alt="Patrick Teixeira"
-                        className="w-11 h-11 rounded-full object-cover object-top border-2 border-[#896f3d] shrink-0"
-                      />
-                      <div>
-                        <div className="text-[11px] font-mono font-bold text-[#d4b475]">
-                          {currentChapter.time} · CAPÍTULO 0{activeChapter + 1}/04 ({currentChapter.duration})
-                        </div>
-                        <h2 className="text-sm sm:text-base font-extrabold text-white leading-snug">
-                          {currentChapter.title}
-                        </h2>
-                      </div>
-                    </div>
+              </div>
+            )}
 
-                    <button
-                      type="button"
-                      onClick={() => setIsPlayingBriefing((v) => !v)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#896f3d] hover:bg-[#9e8147] text-white text-xs font-bold shrink-0 cursor-pointer"
-                    >
-                      {isPlayingBriefing ? (
-                        <>
-                          <Pause className="w-3.5 h-3.5" /> Pausar
-                        </>
-                      ) : (
-                        <>
-                          <Play className="w-3.5 h-3.5" /> Assistir
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  <p className="text-xs sm:text-sm text-zinc-200 leading-relaxed bg-[#1a293f]/85 border border-[#404751] rounded-xl p-3.5">
-                    “{currentChapter.script}”
-                  </p>
-
-                  <div className="text-xs font-semibold text-[#e5cfa3] bg-[#896f3d]/15 border border-[#896f3d]/45 rounded-lg px-3 py-2">
-                    ✓ Resumo-chave: {currentChapter.takeaway}
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                    {BRIEFING_CHAPTERS.map((chap, idx) => (
-                      <button
-                        key={chap.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveChapter(idx);
-                          setIsPlayingBriefing(false);
-                        }}
-                        className={`px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer border ${
-                          activeChapter === idx
-                            ? "bg-[#896f3d] text-white border-[#a88a4e]"
-                            : "bg-[#1a293f] text-zinc-300 hover:text-white border-[#404751]"
-                        }`}
-                      >
-                        <div className="text-[10px] font-mono opacity-85">{chap.time}</div>
-                        <div className="text-[11px] font-bold truncate">Parte 0{idx + 1}</div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Clean Mobile-Legible Cross-Correlation Visual (Replacing Dense Feed Numbers) */}
+            {/* Clean Mobile-Legible Cross-Correlation Visual */}
             <div className="bg-[#404751]/55 border border-[#404751] rounded-xl p-4 sm:p-5 space-y-3.5 shadow-xl">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#404751]">
                 <div>
@@ -412,7 +298,6 @@ export default function Hero({
                 </span>
               </div>
 
-              {/* Large Readable Bars for Mobile & Desktop */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="bg-[#1a293f] border border-[#404751] rounded-lg p-3 space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
